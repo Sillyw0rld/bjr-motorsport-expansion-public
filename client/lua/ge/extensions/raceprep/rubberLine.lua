@@ -54,7 +54,21 @@ local function keyOf(x,y) return tileKey(math.floor(x/L.CELL),math.floor(y/L.CEL
 L.cellKey=tileKey
 local function own(veh)
  local BJI_Veh=Platform.get("BJI_Veh")
- if BJI_Veh and BJI_Veh.isVehicleOwn then return BJI_Veh.isVehicleOwn(veh:getID()) end
+ if BJI_Veh and BJI_Veh.isVehicleOwn then
+  if BJI_Veh.isVehicleOwn(veh:getID()) then return true end
+  -- mission race AI are locally simulated with no remote owner: their
+  -- wheel reports feed rubberLine like the player's. Remote BJR cars
+  -- never carry the race object's isAiVeh flag and this career-only
+  -- extension is absent there, so they still return false.
+  -- package.loaded, never extensions.raceprep_career_racing: that lookup
+  -- extension-loads racing.lua under the 'raceprep/career/' require key —
+  -- a second copy AND a second hook registration, so the shared module
+  -- would get every mission hook twice (once via ascension's forwards,
+  -- once via the extension dispatch).
+  local R=package.loaded['ge/extensions/raceprep/career/racing']
+   or package.loaded['raceprep/career/racing']
+  return R~=nil and R.isRaceAI~=nil and R.isRaceAI(veh:getID())
+ end
  if MPVehicleGE and MPVehicleGE.getVehicleByGameID then
   local v=MPVehicleGE.getVehicleByGameID(veh:getID());return v and v.isLocal==true or false
  end
@@ -183,6 +197,14 @@ end
 L.factor=function(wet,level)
  return 1+(wet and -settings.wetPenalty or settings.dryBonus)/100*math.max(0,math.min(1,level))
 end
+-- composed surface grip at a position: rubbered-line factor x marble
+-- cover. This is the full track-property term — the planner samples the
+-- same value the wheel write uses so "one grip source" holds on wet and
+-- marble-covered surfaces too (per-tyre pickup stays excluded: it is a
+-- transient tyre state, not a surface property).
+L.gripFactorAt=function(x,y,z,wet)
+ return L.factor(wet,L.levelAt(x,y,z))*marbles.factor(x,y,z)
+end
 local function contacts(veh,vdata)
  local out={};local vpos,up=veh:getPosition(),veh:getDirectionVectorUp()
  for i,w in pairs(vdata.wheels or {}) do
@@ -201,7 +223,7 @@ L.record=function(dt)
   if d and d.vdata and own(veh) then
    local r=reports[id]
    if not r or reportClock-r.at>.6 then
-    veh:queueLuaCommand('extensions.load("raceprepRubberTelemetry") raceprepRubberTelemetry.enable()')
+    veh:queueLuaCommand('extensions.load("raceprepRubberTelemetry") raceprepRubberTelemetry.enable('..tostring(not Platform.isBJR())..')')
    end
    if r and reportClock-r.at<.6 then
     local vel=veh:getVelocity();local speed=vel:length();local fwd=veh:getDirectionVector()
@@ -241,11 +263,14 @@ local function grip()
      if w and type(w.id)=='number' then
       local wet=w.wet or require('ge/extensions/raceprep/rubberSurface').wet==true
       -- rubber picked up from marbles stays on the tyre, on and off the road
-      local value=(w.road and L.factor(wet,L.levelAt(p.x,p.y,p.z))*marbles.factor(p.x,p.y,p.z) or 1)*marbles.pickupFactor(id)
+      local value=(w.road and L.gripFactorAt(p.x,p.y,p.z,wet) or 1)*marbles.pickupFactor(id)
       if not values[w.id] or math.abs(value-values[w.id])>.001 then rows[#rows+1]=string.format('[%d]=%.5f',w.id,value);values[w.id]=value end
      end
     end
-    if #rows>0 then veh:queueLuaCommand('local e=extensions.'..(Platform.isBJR() and 'raceprepKTS' or 'luukstyrethermalsandwear')..' if e and e.setRubberGrip then e.setRubberGrip({'..table.concat(rows,',')..'}) end') end
+    -- the write stamp lives in the vehicle VM (_G.rpRubberWrote) and is
+    -- only set inside the guarded branch: a write that had no receiver
+    -- leaves the stamp untouched (no stale success), a reset writes 0.
+    if #rows>0 then veh:queueLuaCommand('local e=extensions.raceprepKTS if e and e.setRubberGrip then e.setRubberGrip({'..table.concat(rows,',')..'}) _G.rpRubberWrote={n='..#rows..',t=os.clock()} end') end
    end
   end
  end
@@ -259,7 +284,7 @@ end
 L.restore=function()
  for id in pairs(reports) do
   local v=object(id)
-  if v and own(v) then v:queueLuaCommand('local e=extensions.'..(Platform.isBJR() and 'raceprepKTS' or 'luukstyrethermalsandwear')..' if e and e.setRubberGrip then e.setRubberGrip({}) end if raceprepRubberTelemetry then raceprepRubberTelemetry.disable() end') end
+  if v and own(v) then v:queueLuaCommand('local e=extensions.raceprepKTS if e and e.setRubberGrip then e.setRubberGrip({}) _G.rpRubberWrote={n=0,t=os.clock()} end if raceprepRubberTelemetry then raceprepRubberTelemetry.disable() end') end
  end
  reports,gripSent,wheels={},{},{}
  L.ktsActive=false
@@ -275,6 +300,7 @@ L.configure=function(rubber,clockValue)
  L.FULL=(tonumber(settings.perLap) or L.PER_LAP)*math.max(10,math.min(400,tonumber(settings.lapsToFull) or 40))
  settings.dryBonus=math.max(0,math.min(10,tonumber(settings.dryBonus) or 3))
  settings.wetPenalty=math.max(0,math.min(20,tonumber(settings.wetPenalty) or 5))
+ L.setOpacity(settings.opacity)
  local nextEnabled=settings.enabled==true and (not settings.level or settings.level==map)
  if enabled and not nextEnabled then L.restore() end
  if not enabled and nextEnabled and online then L.synced=false;requestClock=-1e9 end
@@ -292,7 +318,7 @@ L.onReset=function(level)
  L.clear();L.synced=true
 end
 L.statusText=function()
- return string.format('%d cells, %d lines — %s',count,#(L.currentLines and L.currentLines() or {}),L.ktsActive and 'KTS per-wheel grip active' or (Platform.isBJR() and 'visual only; KTS runtime hook unavailable' or 'visual only; KTS rubber patch needed'))
+ return string.format('%d cells, %d lines — %s',count,#(L.currentLines and L.currentLines() or {}),L.ktsActive and 'KTS per-wheel grip active' or 'visual only; KTS runtime hook unavailable')
 end
 
 ---------------------------------------------------------------- lines
@@ -502,6 +528,15 @@ L.RANGE = 200         -- draw radius around the camera, m (same decal cap/cache)
 L.FADE_SPAN = 60      -- soften the far end from 140 m, using the native fade
 L.ALPHA = 0.85        -- opacity of a fully rubbered stretch (single non-stacked line)
 L.MAX_DECALS = 1500
+-- Projection depth of a patch (decal box height, centred on the road
+-- contact height). Anything inside the box gets the texture, so the old 2 m
+-- box painted the lower metre of every car driving on the line. Flat road
+-- needs only a thin box; a sloped patch adds its own rise end to end.
+L.DEPTH_MIN = 0.4
+L.DEPTH_MAX = 2
+L.depthFor = function(rise)
+    return math.min(L.DEPTH_MAX, L.DEPTH_MIN + math.abs(tonumber(rise) or 0))
+end
 
 -- 0.40's dynamic decals suppress the old low instance-alpha range. Verified
 -- against saved server rubber: .85 disappears; .95 and 1 render. Keep the
@@ -510,11 +545,33 @@ L.MAX_DECALS = 1500
 local major, minor = tostring(rawget(_G, 'beamng_version') or ''):match('(%d+)%.(%d+)')
 local alpha040 = tonumber(major) == 0 and tonumber(minor) == 40
 -- The restored alpha exposes a grey wash with the old white tint on 0.40.
--- Charcoal modulation keeps the existing fine scuff texture visible.
-L.VISUAL_TINT = alpha040 and .2 or 1
+-- Opacity is pinned near 1 there, so the build-up is carried by the tint:
+-- lighter on fresh rubber, darker when fully rubbered. A fixed .2 tint drew
+-- every stretch almost black from the first pass; 1.5 -> 1.3 (2026-11-15)
+-- drew the line white on 0.40.6 (owner 2026-12-05: "make it black"). Dark
+-- grey on fresh rubber, near-black when fully rubbered.
+L.TINT_FRESH = alpha040 and .45 or 1
+L.TINT_FULL = alpha040 and .15 or 1
+L.visualTint = function(alpha)
+    local level = math.max(0, math.min(1, (tonumber(alpha) or 0) / L.ALPHA))
+    return L.TINT_FRESH * (1 - level) + L.TINT_FULL * level
+end
 -- Compensate for the narrow visible core of the feathered strip in 0.40.
 -- Preserve the measured relative width; only the displayed footprint grows.
 L.VISUAL_WIDTH_SCALE = alpha040 and 1.35 or 1
+-- Admin track setting "Line opacity" (0-100 %, default 100): visual only.
+-- 0 hides the line. On 0.40 low instance alpha vanishes (see above), so the
+-- line fades by moving its tint towards FADE_TINT, a lighter grey; older
+-- game versions scale the real alpha.
+L.opacity = 1
+L.FADE_TINT = alpha040 and .75 or 1
+L.drawTint = function(alpha)
+    return L.FADE_TINT + (L.visualTint(alpha) - L.FADE_TINT) * L.opacity
+end
+L.drawAlpha = function(alpha)
+    if alpha040 then return L.visualAlpha(alpha) end
+    return alpha * L.opacity
+end
 L.visualAlpha = function(alpha)
     if not alpha040 then return alpha end
     if alpha <= 0 then return 0 end
@@ -524,6 +581,15 @@ end
 local current = {}    -- published only after a complete budgeted rebuild
 local patches = {}
 local visible = {}
+L.setOpacity = function(percent)
+    local v = math.max(0, math.min(1, (tonumber(percent) or 100) / 100))
+    if v == L.opacity then return false end
+    L.opacity = v
+    for _, bucket in pairs(patches) do
+        for _, d in ipairs(bucket) do d.position = nil end -- recolour on next view
+    end
+    return true
+end
 local PATCH_TILE = 64
 local EMPTY = {}
 
@@ -554,6 +620,7 @@ L.build = function()
                 local bucket = nextPatches[k]
                 bucket[#bucket+1] = {
                     x=sx, y=sy, z=a.z, fx=fx/length, fy=fy/length,
+                    depth=L.depthFor((q.z or a.z)-(p.z or a.z)),
                     width=(p.width+2*a.width+q.width)*.25,
                     alpha=L.ALPHA*math.min(1,a.level), -- linear: the line darkens lap by lap
                 }
@@ -566,7 +633,7 @@ end
 
 --- Submit only nearby cached patches. Call from onPreRender.
 L.draw = function()
-    if not enabled then return 0 end
+    if not enabled or L.opacity <= 0 then return 0 end
     local cam = core_camera and core_camera.getPosition and core_camera.getPosition()
     if not cam or not Engine.Render or not Engine.Render.DynamicDecalMgr then return 0 end
     local r2, n = L.RANGE*L.RANGE, 0
@@ -576,8 +643,9 @@ L.draw = function()
                 if (d.x-cam.x)^2+(d.y-cam.y)^2<r2 and n<L.MAX_DECALS then
                     if not d.position then
                         d.texture=L.TEXTURE;d.position=vec3(d.x,d.y,d.z)
-                        d.forwardVec=vec3(d.fx,d.fy,0);d.scale=vec3(d.width*L.VISUAL_WIDTH_SCALE,L.STEP*2,2)
-                        d.color=ColorF(L.VISUAL_TINT,L.VISUAL_TINT,L.VISUAL_TINT,L.visualAlpha(d.alpha));d.fadeStart=math.max(0,L.RANGE-L.FADE_SPAN);d.fadeEnd=L.RANGE
+                        d.forwardVec=vec3(d.fx,d.fy,0);d.scale=vec3(d.width*L.VISUAL_WIDTH_SCALE,L.STEP*2,d.depth or L.DEPTH_MAX)
+                        local tint=L.drawTint(d.alpha)
+                        d.color=ColorF(tint,tint,tint,L.drawAlpha(d.alpha));d.fadeStart=math.max(0,L.RANGE-L.FADE_SPAN);d.fadeEnd=L.RANGE
                     end
                     n=n+1;visible[n]=d
                 end

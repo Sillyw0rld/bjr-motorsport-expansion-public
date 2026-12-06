@@ -99,3 +99,52 @@ C.collect(ev,'ev-gearbox')
 assert(not captured.error,tostring(captured.error))
 assert(captured.shift.highShiftUpRPM==1100,'an actual EV gearbox retains its canonical shift rule')
 print('fixed-drive EV redline and explicit-gearbox behavior passed')
+
+-- Real Automation torque tables publish the wide-open-throttle row set at
+-- throttle=100 (hawk_viviv_si/hawkgrandtouring exports), not 99. A hardcoded
+-- 99 filter matched nothing, produced an empty curve, and the only failure
+-- surfaced as a nil-index deep inside engineEffects — which the GE side then
+-- silently retried forever. The collector now reads the maximum throttle
+-- present and errors explicitly on an unrecognised convention.
+local function camsoDevice()
+ local d={name='mainEngine',type='camsoEngine',idleRPM=800,maxRPM=10400}
+ d.getTorqueData=function(self)
+  local curve={}
+  for k,v in pairs(self.torqueThrottleMap[99] or {}) do
+   if type(k)=='number' and k<self.maxRPM then
+    curve[k+1]=(v-(self.frictionTorqueTable[k+1] or 0))/(self.peakPressureCurve[k] or 1)
+   end
+  end
+  return {maxRPM=self.maxRPM,curves={{torque=curve,name='NA'}},finalCurveName=1}
+ end
+ return d
+end
+local hawk=clone(data)
+hawk.engineSpec={stockRevLimit=10400,ecu='race',ecuGain=.5}
+hawk.mainEngine={
+ torque={{'throttle','rpm','torque','FuelUsed','Pressure'},
+  {0,0,0,0,1},{0,10400,0,0,1},
+  {100,800,190,0.1,1.0},{100,3000,320,0.2,1.0},{100,6000,300,0.25,1.02},{100,10400,210,0.3,1.05}},
+ frictionTorque={{'rpm','torque'},{800,18},{6000,26},{10400,40}},
+ hasRevLimiter=false,maxRPM=12000}
+local dev=camsoDevice()
+powertrain.getDevicesByCategory=function() return {dev} end
+C.collect(clone(hawk),'hawk-wot100')
+assert(not captured.error,tostring(captured.error))
+local wot=captured.engines[1]
+assert(wot and wot.type=='camsoEngine' and wot.maxRPM>0,'camso engine collected at throttle=100')
+local peak=0
+for _,p in ipairs(wot.torque) do peak=math.max(peak,p[2]) end
+assert(peak>200,'non-empty wide-open-throttle curve collected (peak '..tostring(peak)..' Nm)')
+assert(wot.torque[#wot.torque][1]>=10000,'WOT rows reach the rev limit: '..tostring(wot.torque[#wot.torque][1]))
+-- Degenerate convention (no throttle column at all -> every row is WOT data):
+hawk.mainEngine.torque={{'rpm','torque','Pressure'},{800,190,1},{3000,320,1},{6000,300,1}}
+C.collect(clone(hawk),'hawk-notc')
+assert(not captured.error,tostring(captured.error))
+assert(#captured.engines[1].torque>0,'throttle-less table treated as full-throttle rows')
+-- Genuinely unusable input fails with an explicit, reportable error instead
+-- of a nil-index inside the effects module (that error must reach onStats).
+hawk.mainEngine.torque=nil
+C.collect(clone(hawk),'hawk-notorque')
+assert(captured.error and captured.error:find('camso torque curve'),'explicit error for missing torque table: '..tostring(captured.error))
+print('Automation throttle-100 camso collection, throttle-less fallback and explicit error passed')

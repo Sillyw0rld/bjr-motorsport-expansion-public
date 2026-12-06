@@ -119,6 +119,15 @@ def run(resources, statics, output, update_donors=False, add_donors=(), donors=N
             drivetrains = {'parts': 0, 'models': 0}
     print(f"engine conversion library: {library['parts']} compatible pairs for {library['models']} cars", flush=True)
     print(f"drivetrain conversion library: {drivetrains['parts']} compatible layouts for {drivetrains['models']} cars", flush=True)
+    import part_prices
+    car_values = {}
+    for model, car in cars.items():
+        try:
+            car_values[model] = float((car.get('info') or {}).get('Value') or 0)
+        except (TypeError, ValueError):
+            car_values[model] = 0
+    priced = part_prices.apply(output, car_values, part_prices.load_table())
+    print(f"part prices: {priced['injected']} valued, {priced['kept']} kept", flush=True)
 
 
 def main():

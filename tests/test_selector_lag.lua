@@ -25,7 +25,7 @@ local model={model={key='m',default_pc='c',Name='Model M'},configs={c={key='c',m
 core_vehicles={getModel=function() return model end}
 local R=dofile('client/lua/ge/extensions/raceprepRatings.lua')
 R.onRatings('full')
-pcall(R.decorateSelector)
+assert(pcall(R.decorateSelector))
 for _=1,50 do core_vehicles.getModel('m') end
 assert(loads==0,'no jbeam compile while the selector builds tiles (was once per getModel call)')
 assert(R.resolvePending()==1,'the config waits in the background queue once')
@@ -81,4 +81,45 @@ do
  for _=1,2 do R.onUpdate(5.1) end -- past 60 s
  assert(#published<=2,'at most one more report after a minute')
  print('PASS: unconfirmed rating reports limited to one a minute (no 5 s parts-list resend)')
+end
+
+-- Walking creates a BeamNG vehicle object. Neither spawn nor direct UI
+-- statics should send the avatar into the engine normalizer.
+do
+ local normal=core_vehicle_manager.getVehicleData(10)
+ local avatar={vdata={model='unicycle',activeParts={drive='electricServo'}},config={vars={}}}
+ local data={[10]=normal,[20]=avatar}
+ local queued,physical,reported={},{},{}
+ core_vehicle_manager.getVehicleData=function(id) return data[id] end
+ for _,id in ipairs{10,20,21,22} do
+  physical[id]={JBeam=id==20 and 'unicycle' or nil,
+   getID=function() return id end,
+   queueLuaCommand=function(_,cmd)
+    queued[id]=queued[id] or {}
+    table.insert(queued[id],cmd)
+   end}
+ end
+ physical[21].JBeam='unicycle' -- object identity present before compiled data
+ getObjectByID=function(id) return physical[id] end
+ getAllVehicles=function() return {physical[20],physical[21]} end
+ log=function(_,_,message) reported[#reported+1]=message end
+ R.onVehicleSpawned(20)
+ R.onVehicleSpawned(21)
+ R.onVehicleSpawned(22) -- identity still pending
+ R.onExtensionLoaded()
+ data[22]=avatar
+ assert(R.getStats(20)==nil and R.getCarData(20)==nil and R.getLiveCarData(20)==nil)
+ assert(select(2,R.getVehicle(20))==nil)
+ R.onUpdate(2)
+ assert(R.getStats(21)==nil and R.getLiveCarData(21)==nil)
+ for _,id in ipairs{20,21,22} do
+  assert(not queued[id] and not R.statuses[id] and not R.vehicles[id],
+      'walking avatar must not queue or publish a status')
+ end
+ assert(#reported==0,'skip must be silent')
+ R.onVehicleSpawned(10)
+ R.onUpdate(2)
+ assert(queued[10] and #queued[10]>0 and R.getVehicle(10).pi==600,
+     'the same collector still processes real-car spawns')
+ print('PASS: walking avatar skipped at spawn, late identity, extension load and direct queries')
 end

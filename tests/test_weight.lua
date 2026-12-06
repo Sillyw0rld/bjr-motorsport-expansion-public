@@ -84,7 +84,7 @@ assert(R.getPlayer(5).pi==500,'single mapped car fallback')
 do
  local model={model={key='m',default_pc='c',Name='Model M'},configs={c={key='c',model_key='m'},mine={key='Race setup',model_key='m'}}}
  core_vehicles={getModel=function() return model end}
- pcall(R.decorateSelector)
+ assert(pcall(R.decorateSelector))
  local shown=core_vehicles.getModel('m').model.Name
  assert(shown:find('%[C 500%]'),'model tile shows the stock rating: '..tostring(shown))
  core_vehicles=nil

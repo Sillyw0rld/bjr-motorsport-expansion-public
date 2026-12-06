@@ -28,6 +28,13 @@ assert(c.setTrack({weather={enabled=true,cloudCover=0.5,fogDensity=9,rainDrops=-
 local w=wires[saved].levels.test.weather
 assert(w.enabled==true and w.cloudCover==0.5 and w.tempNoon==31 and w.tempMidnight==12,'valid values saved')
 assert(w.fogDensity==0.0002 and w.rainDrops==0 and w.tempDusk==19 and w.tempDawn==15,'out-of-range or invalid values ignored')
+-- rubber line opacity: old entries default to 100 %, 0-100 kept, outside ignored
+assert(wires[saved].levels.test.rubber.opacity==100,'old track.json entry: full opacity')
+assert(c.setTrack({rubber={opacity=150}}) and wires[saved].levels.test.rubber.opacity==100,'out of range ignored')
+assert(c.setTrack({rubber={opacity=35}}) and wires[saved].levels.test.rubber.opacity==35,'opacity saved')
+c.snapshot({level='test',phase='none',participants={}})
+assert(c.state.rubber and c.state.rubber.opacity==35,'an opacity change alone republishes it to the clients')
+assert(c.setTrack({rubber={opacity=0}}) and wires[saved].levels.test.rubber.opacity==0,'0 % (hidden) saved')
 io.open,os.rename=realOpen,realRename
 print('PASS: per-map weather settings: defaults for old files, limits, admin values saved')
 

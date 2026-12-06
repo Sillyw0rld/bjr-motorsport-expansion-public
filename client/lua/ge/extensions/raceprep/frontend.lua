@@ -6,11 +6,14 @@ local F={}
 -- between extension loads, and a read taken in that gap must not pin the
 -- whole session to the multiplayer shape. Re-probe until the marker reads
 -- positive, then latch (a build cannot lose its marker mid-session).
+-- Detected once the JSON reader exists (it can be missing when this module is
+-- first required); both answers are then cached, so multiplayer never re-reads
+-- the marker file on hot paths (net sends, rubber, platform lookups).
 local career
 local function detect()
- if career==nil then
-  local config=jsonReadFile and jsonReadFile('/lua/ge/extensions/raceprep/frontend.json')
-  career=(type(config)=='table' and config.frontend=='ascension') or nil
+ if career==nil and jsonReadFile then
+  local config=jsonReadFile('/lua/ge/extensions/raceprep/frontend.json')
+  career=type(config)=='table' and config.frontend=='ascension'
  end
  return career==true
 end

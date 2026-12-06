@@ -74,6 +74,8 @@ def build(output, verbose=False, generator_dir=None, source_only=False, edition=
         name = p.relative_to(ROOT / 'client').as_posix()
         if name.startswith('lua/ge/extensions/BJI/') or name.startswith('vehicles/'):
             continue  # legacy ImGui windows; generated parts are made per server
+        if name == 'lua/vehicle/extensions/raceprepTelem.lua':
+            continue  # dev calibration recorder — never shipped (build.py --dev for local use)
         if name.startswith('native/vehicles/'):
             name = name[len('native/'):]  # BeamNG cars' parts ship ready-made, both editions
         if name.startswith('lua/ge/extensions/raceprep/career/'):

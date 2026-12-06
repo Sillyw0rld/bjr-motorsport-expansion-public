@@ -55,4 +55,7 @@ def test_preset_restrictions_are_shown_and_lobby_name_uses_bjr_public_api():
     assert "Enforced when drivers press Ready:" in html
     assert "name=presetLobbyLabel(selected)" in server
     assert "bjrApi.call('race.open'" in server
-
+    forward = server.index("local presetLobbyLabel")
+    handler = server.index("function RacePrepPresetAction")
+    implementation = server.index("presetLobbyLabel=function(selected)")
+    assert forward < handler < implementation, "race.open callback must close over the local lobby-label function"

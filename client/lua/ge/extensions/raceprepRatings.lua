@@ -11,13 +11,6 @@ local upgradeCatalog=require("ge/extensions/raceprep/upgrades").catalog
 local M={vehicles={},statuses={},remoteVehicles={},carStatics={}}
 local seed=jsonReadFile('/lua/ge/extensions/raceprep/ratings-seed.json') or {entries={}}
 local entries,constants=deepcopy(seed.entries or {}),seed.constants
-local previewGateData=jsonReadFile('/lua/ge/extensions/raceprep/pi-preview-gate.json')or{}
-local formulaFingerprint,gateConstants,constantsFingerprint
-function M.previewGate()
- if not formulaFingerprint then formulaFingerprint=identity.hash({source=readFile and readFile('/lua/ge/extensions/raceprep/rating.lua')or''})end
- if gateConstants~=constants or not constantsFingerprint then gateConstants=constants;constantsFingerprint=identity.hash({source=require('ge/extensions/raceprep/setupLibrary').signature(constants or {})})end
- return {passed=previewGateData.passed==true and previewGateData.formulaHash==formulaFingerprint and previewGateData.constantsHash==constantsFingerprint,formulaHash=formulaFingerprint,constantsHash=constantsFingerprint,builds=previewGateData.builds,cars=previewGateData.cars,mean=previewGateData.mean,worst=previewGateData.worst}
-end
 local candidates={}
 -- Ratings of setups the player saved (Save setup): "model/config" -> entry.
 -- Shown on the saved setup's selector tile before it is ever spawned.
@@ -47,7 +40,7 @@ local function indexEntries()
     for _,e in pairs(entries) do if e.model and e.config then candidates[e.model..'/'..e.config]=true end end
 end
 indexEntries()
-local clock,pending,requests=0,{},{}
+local clock,pending,requests,pendGiveUp=0,{},{},{}
 local serverReady=false
 local handlers=false
 local nextRequest=0
@@ -131,12 +124,33 @@ end
 local function vehicle(id)
     return getObjectByID and getObjectByID(id) or be:getObjectByID(id)
 end
+-- Gameplay walking uses a vehicle object with an electricServo. It is
+-- never a rating target, including when the shared client runs in BeamMP.
+local function isWalkingAvatar(id,bundle)
+    local d=bundle or (core_vehicle_manager and core_vehicle_manager.getVehicleData and core_vehicle_manager.getVehicleData(id))
+    local model=d and d.vdata and d.vdata.model
+    if not model then
+        local v=getObjectByID and getObjectByID(id) or (be and be.getObjectByID and be:getObjectByID(id))
+        model=v and (v.JBeam or (v.getJBeamFilename and v:getJBeamFilename()))
+    end
+    return model=='unicycle'
+end
 local function mpVehicle(id)
     if Frontend.isCareer() then return {isLocal=Frontend.host().own(id),ownerID=0,serverVehicleString="0-"..tostring(id)} end
     return MPVehicleGE and MPVehicleGE.getVehicleByGameID and MPVehicleGE.getVehicleByGameID(id)
 end
 local function isLocal(id)
     local v=mpVehicle(id)
+    if v and v.isLocal==true then return true end
+    if Frontend.isCareer() then
+        -- package.loaded only (see rubberLine): indexing
+        -- extensions.raceprep_career_racing extension-loads racing.lua
+        -- under the 'raceprep/career/' key — a second copy with a second
+        -- hook registration, doubling every forwarded mission hook.
+        local R=package.loaded['ge/extensions/raceprep/career/racing']
+         or package.loaded['raceprep/career/racing']
+        if R and R.isRaceAI and R.isRaceAI(id) then return true end
+    end
     return not v or v.isLocal==true
 end
 local function configKey(d)
@@ -146,6 +160,7 @@ local function configKey(d)
 end
 local function currentIdentity(id)
     local d=core_vehicle_manager.getVehicleData(id)
+    if isWalkingAvatar(id,d) then return nil,true end
     if not d or not d.vdata then return end
     local cached=identities[id]
     if cached and cached.bundle==d and cached.vdata==d.vdata then return cached end
@@ -177,6 +192,7 @@ function M.onLiveSnapshot(id,token,data)
 end
 function M.getLiveCarData(id)
     local d=core_vehicle_manager and core_vehicle_manager.getVehicleData and core_vehicle_manager.getVehicleData(id)
+    if isWalkingAvatar(id,d) then return end
     local vd=d and d.vdata or nil
     local selected=vd and require('common/raceprep/engineSelection').info(vd.model,vd.activeParts)
     -- A known rating can exist while its cached scale is still queued for
@@ -198,13 +214,15 @@ function M.getLiveCarData(id)
 end
 function M.getCarData(id)
     local d=core_vehicle_manager and core_vehicle_manager.getVehicleData and core_vehicle_manager.getVehicleData(id)
+    if isWalkingAvatar(id,d) then return end
     local rev=d and d.vdata and tostring(d.vdata)
     if M.carStatics[id] and rev and M.carStatics[id]._rev and M.carStatics[id]._rev~=rev then M.carStatics[id]=nil end
     if not M.carStatics[id] and not pending[id] and not requests[id] then M.getStats(id) end
     return M.carStatics[id]
 end
 function M.getVehicle(id)
-    local i=currentIdentity(id)
+    local i,avatar=currentIdentity(id)
+    if avatar then return end
     if not i then return nil,"Choose a car first" end
     return withPotential(entries[i.key],i.model,i.bundle.vdata),not entries[i.key] and (M.statuses[id] or "Waiting for car rating") or nil
 end
@@ -545,7 +563,7 @@ function M.onRatings(payload)
 end
 -- performance figures (declared before onStatic, which routes their replies)
 local onStats -- defined with the performance figures below
-local stats,statsRequests={},{}
+local stats,statsRequests,shadowFailRev={},{},{}
 --- remember the car's current rating for a setup just saved under `name`
 function M.rememberSavedSetup(id,name)
     local i=currentIdentity(id)
@@ -573,7 +591,7 @@ local function evaluate(st,i)
 end
 M.evaluate=evaluate
 function M.onStatic(id,requestID,st)
- local sr=statsRequests[id]
+    local sr=statsRequests[id]
     if sr and sr.token==requestID then return onStats(id,sr,st) end
     local request=requests[id]
     if not request or request.token~=requestID then return end
@@ -624,23 +642,54 @@ function M.anchorPerformance(model,live,config,native,parts)
     out.measured=seed~=nil
     return out
 end
+local statsGateKey={}
+local function statsGate(id,why)
+    M.statuses[id]=why
+    if statsGateKey[id]~=why then
+        statsGateKey[id]=why
+        log('I','raceprepRatings','statics for '..tostring(id)..' deferred: '..why)
+    end
+end
 function M.getStats(id)
     local d=core_vehicle_manager.getVehicleData(id)
-    if not d or not d.vdata or not constants or not isLocal(id) then return nil end
+    if isWalkingAvatar(id,d) then return end
+    if not d or not d.vdata or not constants or not isLocal(id) then
+        statsGate(id,not d and 'Waiting for vehicle data' or not d.vdata and 'Vehicle data unavailable'
+            or not constants and 'Waiting for rating model' or 'Not a local vehicle')
+        return nil
+    end
     local rev=tostring(d.vdata);local s=stats[id]
     if s and s.rev==rev then return s.values,s.prev end
     local r=statsRequests[id]
     if not r or r.rev~=rev or clock-r.at>5 then
-        local i=currentIdentity(id);if not i then return s and s.values,s and s.prev end
+        -- unanswered requests retried for ~60 s per vehicle revision, then the
+        -- failure is recorded (and reported) instead of collecting forever
+        if r and r.rev==rev and (r.misses or 0)>=12 then
+            stats[id]={rev=rev,model=r.model,error='statics-timeout'}
+            M.statuses[id]='Statics unavailable: collection timed out'
+            log('W','raceprepRatings','statics requests for '..tostring(id)..' ('..tostring(r.model)..') unanswered; giving up until the car changes')
+            statsRequests[id]=nil
+            return s and s.values,s and s.prev
+        end
+        local i=currentIdentity(id)
+        if not i then statsGate(id,'Vehicle identity unavailable');return s and s.values,s and s.prev end
         local selected=require('common/raceprep/engineSelection').info(i.model,i.parts)
-        if selected and selected.native and not entries[i.key] then return s and s.values,s and s.prev end
+        if selected and selected.native and not entries[i.key] then statsGate(id,'Waiting for car rating');return s and s.values,s and s.prev end
         local ok,data=pcall(shadowData,i,d.vdata,true,d.config.vars or {})
-        if not ok then return s and s.values,s and s.prev end
+        if not ok then
+            M.statuses[id]='Statics snapshot unavailable'
+            if shadowFailRev[id]~=rev then
+                shadowFailRev[id]=rev
+                log('W','raceprepRatings','statics snapshot failed for '..tostring(id)..' ('..tostring(i.model)..'): '..tostring(data))
+            end
+            return s and s.values,s and s.prev
+        end
         data.nativeBase=require('ge/extensions/raceprep/nativeEnginePotential').reference(id,i,d.config,d.vdata)
         data.nativeEngineScales=(entries[i.key] or {}).nativeEngineScales
         local info=core_vehicles.getConfig(i.model,i.config)
         nonce=nonce+1
         statsRequests[id]={token='stats-'..nonce,rev=rev,model=i.model,drive=info and info.Drivetrain,at=clock,
+            misses=r and r.rev==rev and (r.misses or 0)+1 or 0,
             identity={config=i.config,parts=deepcopy(i.parts)}}
         vehicle(id):queueLuaCommand(string.format('extensions.load("raceprepRating") raceprepRating.collect(%s,%q)',serialize(data),statsRequests[id].token))
     end
@@ -649,10 +698,22 @@ end
 onStats=function(id,r,st)
     statsRequests[id]=nil
     -- the car changed (parts, tuning, respawn) while this collection ran:
-    -- reject the reply instead of caching stale figures
+    -- reject the reply instead of caching stale figures; the next poll
+    -- re-requests for the new revision
     local d=core_vehicle_manager and core_vehicle_manager.getVehicleData and core_vehicle_manager.getVehicleData(id)
-    if not d or not d.vdata or tostring(d.vdata)~=r.rev then return end
-    if st.error then return end
+    if not d or not d.vdata or tostring(d.vdata)~=r.rev then
+        log('I','raceprepRatings','statics reply for '..tostring(id)..' ('..tostring(r.model)..', '..tostring(r.token)..') discarded: vehicle revision changed')
+        return
+    end
+    if st.error then
+        -- record the failure against this revision: reporting beats silently
+        -- re-collecting every 5 s forever. A parts/config change (new rev)
+        -- retries naturally.
+        stats[id]={rev=r.rev,model=r.model,error=tostring(st.error)}
+        M.statuses[id]='Statics unavailable'
+        log('E','raceprepRatings','statics failed for '..tostring(id)..' ('..tostring(r.model)..'/'..(r.identity and tostring(r.identity.config) or '?')..', '..tostring(r.token)..'): '..tostring(st.error))
+        return
+    end
     if constants and constants.v7 and not st.nativeAero then
         local i=currentIdentity(id)
         if i then st.nativeAero=require('ge/extensions/raceprep/nativeAero').lookup(i.model,i.config,i.parts) end
@@ -660,15 +721,34 @@ onStats=function(id,r,st)
     st._rev=r.rev
     M.carStatics[id]=st
     local live=rating.performance(st,constants,st.drive or r.drive)
-    if not live then return end
+    if not live then
+        stats[id]={rev=r.rev,model=r.model,error='statics-evaluation'}
+        M.statuses[id]='Statics evaluation failed'
+        log('W','raceprepRatings','performance figures unavailable for '..tostring(id)..' ('..tostring(r.model)..'/'..(r.identity and tostring(r.identity.config) or '?')..')')
+        return
+    end
     local old=stats[id]
     stats[id]={rev=r.rev,model=r.model,values=(st.engineKind and st.engineKind.supported and st.engineKind.kind~='automation')
         and M.anchorPerformance(r.model,live,r.identity and r.identity.config,true,r.identity and r.identity.parts)
         or M.anchorPerformance(r.model,live),prev=old and old.model==r.model and old.values or nil}
 end
 local function collect(id)
-    local i=currentIdentity(id)
-    if not i or not isLocal(id) then return end
+    local i,avatar=currentIdentity(id)
+    if avatar then return end
+    if not i or not isLocal(id) then
+        -- spawn-time vehicle data and MP ownership registration can lag the
+        -- object: retry briefly instead of silently abandoning collection
+        if (pendGiveUp[id] or clock)<clock then
+            pendGiveUp[id]=nil
+            M.statuses[id]=not i and 'Car rating unavailable: vehicle data pending' or 'Car rating unavailable: not a local vehicle'
+            log('W','raceprepRatings','rating collection for '..tostring(id)..' abandoned: '..tostring(M.statuses[id]))
+            return
+        end
+        pendGiveUp[id]=pendGiveUp[id] or clock+30
+        pending[id]=clock+0.5
+        return
+    end
+    pendGiveUp[id]=nil
     M.vehicles[id]=i.key
     local veh=vehicle(id)
     if entries[i.key] and not stale(entries[i.key],i.model,i.config,i.parts) then
@@ -702,11 +782,14 @@ local function collect(id)
     requests[id]={token=token,identity=i,drive=info and info.Drivetrain,at=clock}
     veh:queueLuaCommand(string.format('extensions.load("raceprepRating") raceprepRating.collect(%s,%q)',serialize(data),token))
 end
-function M.onVehicleSpawned(id)liveRequests[id],liveSnapshots[id],liveAsked[id]=nil,nil,nil;M.carStatics[id]=nil;pending[id]=clock+1;requests[id]=nil;M.vehicles[id]=nil;identities[id]=nil end
-function M.onVehicleDestroyed(id) liveRequests[id],liveSnapshots[id],liveAsked[id]=nil,nil,nil;M.carStatics[id]=nil;pending[id]=nil;requests[id]=nil;M.vehicles[id]=nil;M.statuses[id]=nil;identities[id]=nil end
+function M.onVehicleSpawned(id) liveRequests[id],liveSnapshots[id],liveAsked[id]=nil,nil,nil;M.carStatics[id]=nil;pending[id]=not isWalkingAvatar(id) and clock+1 or nil;requests[id]=nil;M.vehicles[id]=nil;identities[id]=nil;stats[id]=nil;statsRequests[id]=nil;shadowFailRev[id]=nil;statsGateKey[id]=nil;M.statuses[id]=nil;pendGiveUp[id]=nil end
+function M.onVehicleDestroyed(id) liveRequests[id],liveSnapshots[id],liveAsked[id]=nil,nil,nil;M.carStatics[id]=nil;pending[id]=nil;requests[id]=nil;M.vehicles[id]=nil;M.statuses[id]=nil;identities[id]=nil;statsGateKey[id]=nil;pendGiveUp[id]=nil end
 function M.onVehicleSelectorOpen() selectorDirty=true end
 function M.onExtensionLoaded()
-    for _,v in pairs(getAllVehicles() or {}) do pending[v:getID()]=clock+1 end
+    for _,v in pairs(getAllVehicles() or {}) do
+        local id=v:getID()
+        if not isWalkingAvatar(id) then pending[id]=clock+1 end
+    end
 end
 function M.onUpdate(dt)
     local BJI,BJI_Windows=Platform.get("BJI"),Platform.get("BJI_Windows")
@@ -772,7 +855,7 @@ function M.onClientEndMission()
     serverReady=false;nextRequest=0;beamJoyInstance=nil;M.remoteVehicles={}
     entries=deepcopy(seed.entries or {})
     indexEntries()
-    pending,requests={},{};identities={};M.vehicles={};M.statuses={};selectorDirty=true
+    pending,requests,pendGiveUp,statsGateKey,shadowFailRev={},{},{},{},{};identities={};M.vehicles={};M.statuses={};selectorDirty=true
 end
 function M.onExtensionUnloaded()
     if core_vehicles and core_vehicles.getModel==M.modelWrapper then core_vehicles.getModel=originalGetModel end

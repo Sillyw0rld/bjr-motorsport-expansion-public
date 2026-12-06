@@ -113,11 +113,14 @@ function S.section(name,m,kind)
 end
 function S.variables(d,r,flags)
  local out={};local owners=P.owners(d.vdata)
+ local ductPolicy=require('ge/extensions/raceprep/brakeDucts')
+ local ductVisible=ductPolicy.visible(d.vdata,require('ge/extensions/raceprep/upgrades').catalog)
  for name,m in pairs(d.vdata.variables or {}) do
   if type(m)=='table' then
   local lo,hi=S.finite(m.min),S.finite(m.max)
   local val=S.finite((d.config.vars or {})[name]) or S.finite(m.val) or S.finite(m.default)
-  if type(name)=='string' and type(m)=='table' and m.hideInUI~=true and (m.type==nil or m.type=='range') and lo and hi and hi>lo and val then
+  if type(name)=='string' and type(m)=='table' and m.hideInUI~=true and (m.type==nil or m.type=='range') and lo and hi and hi>lo and val and
+   (not name:find('CoolingDuct',1,true) or ductVisible) then
    local allowed,reason=P.allowed(d.vdata,name,m,owners)
    local fuel=name:lower():find('fuel',1,true)~=nil
    local aero=S.aero(name,m)

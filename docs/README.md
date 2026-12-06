@@ -1,7 +1,7 @@
 # Documentation
 
 ## Play and run a server
-- [2.26.1 beta release notes](distribution/RELEASE-NOTES.md): highlights, upgrade steps and beta limits.
+- [v2.39.2 beta release notes](distribution/RELEASE-NOTES.md): highlights, upgrade steps and beta limits.
 - [Everyday use](distribution/USAGE.md): join, upgrade, tune, race and manage updates.
 - [Installation](distribution/INSTALLATION.md): package layout, launchers and preflight.
 - [Custom donors](distribution/CUSTOM-DONORS.md): add your own engines and drivetrains.
@@ -18,3 +18,5 @@
 - [Roadmap](../ROADMAP.md) and [changelog](../CHANGELOG.md)
 - [Credits](../CREDITS.md) and [notices](../NOTICE)
 - [Contributing](../CONTRIBUTING.md) and [governance](../GOVERNANCE.md)
+
+Pit races on compatible BJR development builds: [setup and limits](distribution/PITS.md).

@@ -223,6 +223,9 @@ local function buildVariableGroups(keepPending)
 
     local vars = vehicleData.vdata.variables or {}
     local current = vehicleData.config.vars or {}
+    local ductPolicy = require("ge/extensions/raceprep/brakeDucts")
+    local ductVisible = ductPolicy.visible(vehicleData.vdata,
+        require("ge/extensions/raceprep/upgrades").catalog)
     for name, meta in pairs(vars) do
         if type(meta) == "table" and meta.type == "range" and meta.hideInUI ~= true then
             local minimum, maximum = tonumber(meta.min), tonumber(meta.max)
@@ -234,7 +237,8 @@ local function buildVariableGroups(keepPending)
                     default = tonumber(meta.default),
                     value = math.clamp(value, minimum, maximum),
                 }
-            elseif minimum and maximum and maximum > minimum and value then
+            elseif minimum and maximum and maximum > minimum and value and
+                (not tostring(name):find("CoolingDuct", 1, true) or ductVisible) then
                 local category = translateTuningText(meta.category or "Other",
                     "ui.vehicleconfig.variables.category.")
                 local raw = string.lower(table.concat({ tostring(meta.category or ""), tostring(meta.subCategory or ""),
@@ -1890,7 +1894,7 @@ local function body(ctxt)
             drawSetupTab(race)
             EndTabItem()
         end
-        if BeginTabItem("Cooling###raceprep-cooling-tab") then
+        if BeginTabItem("Brakes###raceprep-cooling-tab") then
             drawCoolingTab(race)
             EndTabItem()
         end

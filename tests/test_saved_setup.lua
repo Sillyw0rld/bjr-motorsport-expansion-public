@@ -33,7 +33,7 @@ assert(written and written.path=='/settings/raceprep/saved-setups.json' and writ
 local model={model={key='hawk_troglodyte_2000r',default_pc='stock',Name='Hawk Troglodyte 2000R'},
  configs={stock={key='stock',model_key='hawk_troglodyte_2000r',Name='Troglodyte 2000R'},mine={key='Race setup',model_key='hawk_troglodyte_2000r',Name='Race setup'}}}
 core_vehicles={getModel=function() return model end}
-pcall(R.decorateSelector)
+assert(pcall(R.decorateSelector))
 local m=core_vehicles.getModel('hawk_troglodyte_2000r')
 assert(m.configs.mine.Name:find('%[C 466%]'),'saved setup tile rated: '..m.configs.mine.Name)
 -- 3. preview: copied from the factory config the car came from, never overwriting

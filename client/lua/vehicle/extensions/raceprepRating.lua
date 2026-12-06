@@ -44,8 +44,16 @@ local function engineData(data)
         copy.friction,copy.dynamicFriction=jd.friction or 0,jd.dynamicFriction or 0
         copy.idleRPM=jd.idleRPM or actual.idleRPM
         if actual.type=="camsoEngine" then
-            local raw=points(jd.torque,"rpm","torque",function(r) return r.throttle==99 end)
-            local pressure=points(jd.torque,"rpm","Pressure",function(r) return r.throttle==99 end)
+            -- Automation exports publish the wide-open-throttle row set at the
+            -- maximum throttle value present in the table (observed: 100 for
+            -- hawk_viviv_si/hawkgrandtouring; 99 elsewhere). Match the maximum
+            -- instead of a hardcoded value so both conventions collect.
+            local wide=0
+            for _,row in ipairs(tableFromHeaderTable(jd.torque or {}) or {}) do
+                wide=math.max(wide,tonumber(row.throttle) or 0)
+            end
+            local raw=points(jd.torque,"rpm","torque",function(r) return (tonumber(r.throttle) or 0)==wide end)
+            local pressure=points(jd.torque,"rpm","Pressure",function(r) return (tonumber(r.throttle) or 0)==wide end)
             local maxRPM=0
             for _,p in ipairs(raw) do maxRPM=math.max(maxRPM,p[1]) end
             copy.maxRPM=math.min(jd.maxRPM or maxRPM,maxRPM)
@@ -90,7 +98,9 @@ local function engineData(data)
             copy.nitrousOxideInjection=shadowModule('powertrain/nitrousOxideInjection',copy,data[jd.nitrousOxideInjection])
         end
         local td=copy:getTorqueData()
-        local curve=td.curves[td.finalCurveName] or td.curves[1]
+        local curve=td and (td.curves[td.finalCurveName] or td.curves[1])
+        assert(type(curve)=='table' and type(curve.torque)=='table',
+            'Engine torque curve unavailable: '..tostring(actual.name))
         local torque={}
         local step=math.max(100,math.floor((td.maxRPM or 8000)/80/50)*50)
         for rpm=0,math.floor(td.maxRPM or 0),step do
@@ -101,6 +111,10 @@ local function engineData(data)
         end
         local maxRPM=td.maxRPM
         if actual.type=='camsoEngine' and data.engineSpec then
+            -- engineEffects interpolates the sampled curve; an empty sample
+            -- (unrecognized throttle convention) must fail here explicitly
+            -- rather than as a nil-index deep inside the effects module.
+            assert(#torque>0,'Empty camso torque curve for '..tostring(actual.name)..': unsupported throttle-map convention')
             local effects=require('common/raceprep/engineEffects')
             local spec=deepcopy(data.engineSpec)
             spec.pressurePoints={}

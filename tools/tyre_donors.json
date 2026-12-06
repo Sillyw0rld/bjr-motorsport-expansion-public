@@ -1120,6 +1120,46 @@
   "sourceSha256": "ea541b2f6914f0f3077c4f82ff0bb59e567a5e6df1f1344e5810aecf565470ed"
  },
  {
+  "model": "hawk_clone_origin_type_b",
+  "axle": "front",
+  "compound": "sport",
+  "title": "Origin Type-B 235/45/17 Radial Sport Magnesium Front Wheels",
+  "tireWidthMM": 235.0,
+  "radiusM": 0.32,
+  "coefficients": {
+   "frictionCoef": 1.0,
+   "slidingFrictionCoef": 0.9996,
+   "noLoadCoef": 1.480312,
+   "fullLoadCoef": 0.124775,
+   "loadSensitivitySlope": 0.000161,
+   "softnessCoef": 0.6,
+   "treadCoef": 0.5,
+   "stribeckExponent": 2.295,
+   "stribeckVelMult": 2.25
+  },
+  "sourceSha256": "30678666e939d12bd3dd733c4a7bf144d9c1b0dfd6b804c900209f64b9d5e97a"
+ },
+ {
+  "model": "hawk_clone_origin_type_b",
+  "axle": "rear",
+  "compound": "sport",
+  "title": "Origin Type-B 235/45/17 Radial Sport Magnesium Rear Wheels",
+  "tireWidthMM": 235.0,
+  "radiusM": 0.32,
+  "coefficients": {
+   "frictionCoef": 1.0,
+   "slidingFrictionCoef": 1.0710000000000002,
+   "noLoadCoef": 1.480312,
+   "fullLoadCoef": 0.124775,
+   "loadSensitivitySlope": 0.0001341,
+   "softnessCoef": 0.6,
+   "treadCoef": 0.5,
+   "stribeckExponent": 2.295,
+   "stribeckVelMult": 2.25
+  },
+  "sourceSha256": "3ed429af7b98a7e8d6e9d8492a2e3025ef3c68c7e48c8b9d2a2bbe40583b01b0"
+ },
+ {
   "model": "hawk_fm5",
   "axle": "front",
   "compound": "sport",
@@ -1202,42 +1242,42 @@
  {
   "model": "hawk_focal_rs",
   "axle": "front",
-  "compound": "semi_slick",
-  "title": "Focal RS 255/35/20 Radial Semi-Slick Steel Front Wheels",
-  "tireWidthMM": 255.0,
+  "compound": "race_soft",
+  "title": "Focal RS 235/40/20 Radial Soft Race Alloy Front Wheels",
+  "tireWidthMM": 235.0,
   "radiusM": 0.345,
   "coefficients": {
    "frictionCoef": 1.0,
-   "slidingFrictionCoef": 0.9996,
-   "noLoadCoef": 1.746779,
-   "fullLoadCoef": 0.144375,
-   "loadSensitivitySlope": 0.000165,
-   "softnessCoef": 0.9,
-   "treadCoef": 0.1,
-   "stribeckExponent": 2.3625,
-   "stribeckVelMult": 2.2
+   "slidingFrictionCoef": 1.1,
+   "noLoadCoef": 1.997202,
+   "fullLoadCoef": 0.877452,
+   "loadSensitivitySlope": 0.000153,
+   "softnessCoef": 1.0,
+   "treadCoef": 0.0,
+   "stribeckExponent": 2.1,
+   "stribeckVelMult": 1.23
   },
-  "sourceSha256": "27f61d9f411f60b593da75e04a79348d622e3d2af205eb32191aa63649d46e90"
+  "sourceSha256": "7284addd7a963141cd3f8b17e2a269212645955cf9bed98c8b2eda047ee9a0b6"
  },
  {
   "model": "hawk_focal_rs",
   "axle": "rear",
-  "compound": "semi_slick",
-  "title": "Focal RS 255/35/20 Radial Semi-Slick Steel Rear Wheels",
-  "tireWidthMM": 255.0,
+  "compound": "race_soft",
+  "title": "Focal RS 235/40/20 Radial Soft Race Alloy Rear Wheels",
+  "tireWidthMM": 235.0,
   "radiusM": 0.345,
   "coefficients": {
    "frictionCoef": 1.0,
-   "slidingFrictionCoef": 1.0710000000000002,
-   "noLoadCoef": 1.746779,
-   "fullLoadCoef": 0.144375,
-   "loadSensitivitySlope": 0.0001413,
-   "softnessCoef": 0.9,
-   "treadCoef": 0.1,
-   "stribeckExponent": 2.3625,
-   "stribeckVelMult": 2.2
+   "slidingFrictionCoef": 1.1,
+   "noLoadCoef": 2.051088,
+   "fullLoadCoef": 0.891011,
+   "loadSensitivitySlope": 0.000153,
+   "softnessCoef": 1.0,
+   "treadCoef": 0.0,
+   "stribeckExponent": 2.1,
+   "stribeckVelMult": 1.23
   },
-  "sourceSha256": "a9943e9334334bac3263f527c642522e5f553f40cd68c2830f7f705cdc18fe92"
+  "sourceSha256": "76f53e1402b006d8bcc916a7e96895d8f855e9c7cd6768b018297c4e9603d69c"
  },
  {
   "model": "hawk_gr_d",
@@ -1880,6 +1920,46 @@
   "sourceSha256": "6c519bc507eaf0af128c2ce34067f6096f763162697986ccd7c341f7ae1e0e69"
  },
  {
+  "model": "hawkorigin_type_b",
+  "axle": "front",
+  "compound": "standard",
+  "title": "Origin Type-B 185/55/17 Radial Medium Magnesium Front Wheels",
+  "tireWidthMM": 185.0,
+  "radiusM": 0.32,
+  "coefficients": {
+   "frictionCoef": 1.0,
+   "slidingFrictionCoef": 0.9996,
+   "noLoadCoef": 1.33268,
+   "fullLoadCoef": 0.1085,
+   "loadSensitivitySlope": 0.000197,
+   "softnessCoef": 0.6,
+   "treadCoef": 0.5,
+   "stribeckExponent": 2.16,
+   "stribeckVelMult": 2.05
+  },
+  "sourceSha256": "81a9338dea344fee3b2063c5f787bf7c7eb20f5ce20cfba5e5275df37d8a93ff"
+ },
+ {
+  "model": "hawkorigin_type_b",
+  "axle": "rear",
+  "compound": "standard",
+  "title": "Origin Type-B 185/55/17 Radial Medium Magnesium Rear Wheels",
+  "tireWidthMM": 185.0,
+  "radiusM": 0.32,
+  "coefficients": {
+   "frictionCoef": 1.0,
+   "slidingFrictionCoef": 1.0710000000000002,
+   "noLoadCoef": 1.33268,
+   "fullLoadCoef": 0.1085,
+   "loadSensitivitySlope": 0.0001665,
+   "softnessCoef": 0.6,
+   "treadCoef": 0.5,
+   "stribeckExponent": 2.16,
+   "stribeckVelMult": 2.05
+  },
+  "sourceSha256": "e5884e6aec12f2cda28f4f38214ce8c1947ed15274c7ba22770ca0401bfe98ad"
+ },
+ {
   "model": "la_clone_clone_povite_vite_super_duper",
   "axle": "front",
   "compound": "sport",
@@ -2118,6 +2198,46 @@
    "stribeckVelMult": 2.25
   },
   "sourceSha256": "e43570359c9f1bce8362df73bc38863098df4f6a95cc3fa818df10dc8fbb9aa6"
+ },
+ {
+  "model": "lapin_1",
+  "axle": "front",
+  "compound": "sport",
+  "title": "1 215/50/17 Radial Sport Alloy Front Wheels",
+  "tireWidthMM": 215.0,
+  "radiusM": 0.3225,
+  "coefficients": {
+   "frictionCoef": 1.0,
+   "slidingFrictionCoef": 0.9996,
+   "noLoadCoef": 1.419657,
+   "fullLoadCoef": 0.12075,
+   "loadSensitivitySlope": 0.000176,
+   "softnessCoef": 0.6,
+   "treadCoef": 0.5,
+   "stribeckExponent": 2.295,
+   "stribeckVelMult": 2.25
+  },
+  "sourceSha256": "e2e7248ccb5171623eb617c703f0de5a2e67785fe8432f8c98a09c4d2e6fc697"
+ },
+ {
+  "model": "lapin_1",
+  "axle": "rear",
+  "compound": "sport",
+  "title": "1 235/45/17 Radial Sport Alloy Rear Wheels",
+  "tireWidthMM": 235.0,
+  "radiusM": 0.3225,
+  "coefficients": {
+   "frictionCoef": 1.0,
+   "slidingFrictionCoef": 1.0710000000000002,
+   "noLoadCoef": 1.419657,
+   "fullLoadCoef": 0.12075,
+   "loadSensitivitySlope": 0.0001404,
+   "softnessCoef": 0.6,
+   "treadCoef": 0.5,
+   "stribeckExponent": 2.295,
+   "stribeckVelMult": 2.25
+  },
+  "sourceSha256": "05fd5d22179a8aea97516fd52cb25850024bda610835725c665f473a5405bc9d"
  },
  {
   "model": "laser__tamera",
@@ -2678,6 +2798,46 @@
    "stribeckVelMult": 2.2
   },
   "sourceSha256": "49d82fe01bb19b08256fa4c9714609108b564439c4454fd9ecc90c2ace3a407c"
+ },
+ {
+  "model": "ongra_del_shit",
+  "axle": "front",
+  "compound": "sport",
+  "title": "del-shit 195/40/16 Radial Sport Alloy Front Wheels",
+  "tireWidthMM": 195.0,
+  "radiusM": 0.28,
+  "coefficients": {
+   "frictionCoef": 1.0,
+   "slidingFrictionCoef": 0.9996,
+   "noLoadCoef": 1.419657,
+   "fullLoadCoef": 0.12075,
+   "loadSensitivitySlope": 0.000192,
+   "softnessCoef": 0.6,
+   "treadCoef": 0.5,
+   "stribeckExponent": 2.295,
+   "stribeckVelMult": 2.25
+  },
+  "sourceSha256": "47545cd26242902d07672407d2cc5b58f42f453722252eb31f2cdc212e64044a"
+ },
+ {
+  "model": "ongra_del_shit",
+  "axle": "rear",
+  "compound": "sport",
+  "title": "del-shit 235/35/16 Radial Sport Alloy Rear Wheels",
+  "tireWidthMM": 235.0,
+  "radiusM": 0.28,
+  "coefficients": {
+   "frictionCoef": 1.0,
+   "slidingFrictionCoef": 1.0710000000000002,
+   "noLoadCoef": 1.419476,
+   "fullLoadCoef": 0.120738,
+   "loadSensitivitySlope": 0.0001584,
+   "softnessCoef": 0.6,
+   "treadCoef": 0.5,
+   "stribeckExponent": 2.295,
+   "stribeckVelMult": 2.25
+  },
+  "sourceSha256": "fb5a4b32ccf2703043840a6bb41c6360213a86d79222aefd2ced0642d7f81330"
  },
  {
   "model": "pentera__deseria",

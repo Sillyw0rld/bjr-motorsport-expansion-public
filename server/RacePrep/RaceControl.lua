@@ -54,7 +54,7 @@ C.new=function(api)
  -- Track settings per map (track.json), set by admins in the Track window
  -- (Race Prep menu): rubber (on/off, level, build-up and grip) and wind. The
  -- rubber level stays between races and sessions; driving adds to it.
- local TRACK_DEFAULTS={rubber={enabled=false,initial=20,buildKm=50,lapsToFull=40,dryBonus=3,wetPenalty=5,marbleSize=5,marbleSizeFar=12},
+ local TRACK_DEFAULTS={rubber={enabled=false,initial=20,buildKm=50,lapsToFull=40,dryBonus=3,wetPenalty=5,marbleSize=5,marbleSizeFar=12,opacity=100},
   wind={enabled=false,speedKmh=15,direction=0,gustKmh=5,gustPeriod=12},
   -- weather: off = the map's own; on = everyone gets these values for the
   -- fields BeamJoy does not already sync (client weather.lua decides per field)
@@ -103,7 +103,7 @@ C.new=function(api)
   local v=trackView()
   if not v then return {enabled=false} end
   return {level=v.level,enabled=v.rubber.enabled==true,lapsToFull=v.rubber.lapsToFull,perLap=PER_LAP,
-   dryBonus=v.rubber.dryBonus,wetPenalty=v.rubber.wetPenalty,marbleSize=v.rubber.marbleSize,marbleSizeFar=v.rubber.marbleSizeFar}
+   dryBonus=v.rubber.dryBonus,wetPenalty=v.rubber.wetPenalty,marbleSize=v.rubber.marbleSize,marbleSizeFar=v.rubber.marbleSizeFar,opacity=v.rubber.opacity}
  end
  local lastSignatures,lastPublishAt={},{}
  local function stateKey()
@@ -118,7 +118,7 @@ C.new=function(api)
   for k in pairs(s.hazards or {}) do keys[#keys+1]='h'..k end
   for k in pairs(s.falseStarts or {}) do keys[#keys+1]='f'..k end
   table.sort(keys);parts[#parts+1]=table.concat(keys,',')
-  local r=rubberView();parts[#parts+1]=table.concat({tostring(r.enabled),tostring(r.lapsToFull),tostring(r.dryBonus),tostring(r.wetPenalty),tostring(r.marbleSize),tostring(r.marbleSizeFar)},':')
+  local r=rubberView();parts[#parts+1]=table.concat({tostring(r.enabled),tostring(r.lapsToFull),tostring(r.dryBonus),tostring(r.wetPenalty),tostring(r.marbleSize),tostring(r.marbleSizeFar),tostring(r.opacity)},':')
   return table.concat(parts,'|')
  end
  local function publish(target)
@@ -381,10 +381,10 @@ C.new=function(api)
  end
  function RacePrepGetControl(pid) selectPlayer(pid);publish(pid) end
  -- admin (SetConfig): change the current map's track settings
- -- {rubber={enabled,initial,buildKm,dryBonus,wetPenalty,marbleSize,marbleSizeFar}, wind={enabled,
+ -- {rubber={enabled,initial,buildKm,dryBonus,wetPenalty,marbleSize,marbleSizeFar,opacity}, wind={enabled,
  --  speedKmh,direction,gustKmh,gustPeriod}, amount (0-1: set the rubber level;
  --  "clean" = the starting rubber, 1 = fully rubbered)}
- local LIMITS={rubber={initial={0,100},buildKm={1,500},lapsToFull={10,400},dryBonus={0,10},wetPenalty={0,20},marbleSize={1,10},marbleSizeFar={1,25}},
+ local LIMITS={rubber={initial={0,100},buildKm={1,500},lapsToFull={10,400},dryBonus={0,10},wetPenalty={0,20},marbleSize={1,10},marbleSizeFar={1,25},opacity={0,100}},
   wind={speedKmh={0,120},direction={0,360},gustKmh={0,60},gustPeriod={2,120}},
   weather={cloudCover={0,2},fogDensity={0,0.05},rainDrops={0,5000},tempNoon={-40,60},tempDusk={-40,60},tempMidnight={-40,60},tempDawn={-40,60}}}
  self.setTrack=function(p)

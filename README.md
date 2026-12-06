@@ -106,8 +106,10 @@ and for crews.
 ### Race HUD
 ![Race HUD](docs/screenshots/race-hud.webp)
 
-Position, gaps, sectors, penalties and the session clock while you race, plus a timing tower and an
-optional proximity radar. Switch each one on or off with the **gear icon** at the top of the window.
+Position, gaps, sectors, penalties and the session clock while you race, plus a timing tower and a
+proximity radar. Switch each one on or off with the **gear icon** at the top of the window. The first
+time you drive on a server with Kagoni's Tyre Simulation, its tyre app is added to your screen too;
+move or remove it and it stays that way.
 
 ## Hosting a server
 
@@ -120,8 +122,11 @@ optional proximity radar. Switch each one on or off with the **gear icon** at th
 With the normal BeamJoy-Revived release, race weekends run in **classic mode**: practice and
 qualifying are timed by BJR:ME, and the race is a normal BeamJoy race with the qualifying grid. If
 you run a BeamJoy-Revived version with race phases, full weekends switch on by themselves. The
-server console tells you which mode you're in when it starts. BeamJoy-Revived's upcoming pit system
-isn't part of BJR:ME yet.
+server console tells you which mode you're in when it starts. On a compatible development build,
+circuit races can use BeamJoy-Revived's pit lane, refuelling, repairs, tow and required stops.
+BJR's own HUD stays visible for those races, with your class/PI badge and its pit controls.
+Experimental tyre stops fit fresh tyres of your **fitted compound**, without changing parts or PI.
+See [pit setup and limitations](docs/distribution/PITS.md).
 
 ### Optional mods
 These work with BJR:ME when they're on your server. They aren't included. Download them from their

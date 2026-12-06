@@ -49,9 +49,9 @@ assert(next(A.gridAnswer(nil,{{id=1,racerKey='rk1'}}))==nil and next(A.gridAnswe
 local tmp=os.tmpname();os.remove(tmp);os.execute('mkdir -p '..tmp..'/BeamJoyServer/api '..tmp..'/RacePrep')
 assert(A.start({path=tmp..'/Nope/RacePrep',log=print})==nil,'no API: old path')
 local f=io.open(tmp..'/BeamJoyServer/api/BeamJoyAPI.lua','w')
-f:write("local BJ={hooks={},events={},updates={}} function BJ.init(n) BJ.name=n end function BJ.onReady(fn) BJ.readyFn=fn end function BJ.hook(n,fn) BJ.hooks[n]=fn end function BJ.on(e,fn) BJ.events[e]=fn end function BJ.formats(x) BJ.formatDefs=x end "..
+f:write("local BJ={hooks={},events={},updates={}} function BJ.init(n) BJ.name=n end function BJ.onReady(fn) BJ.readyFn=fn end function BJ.hook(n,fn) BJ.hooks[n]=fn end function BJ.on(e,fn) BJ.events[e]=fn end function BJ.formats(x) BJ.formatDefs=x end function BJ.tyreOptions(x) BJ.tyreDefs=x end "..
  "function BJ.page(p) BJ.pages=BJ.pages or {} BJ.pages[p.id]=p BJ.pageDef=BJ.pageDef or p end function BJ.updatePage(id,blocks,players) BJ.updates[#BJ.updates+1]={id=id,blocks=blocks,players=players} end "..
- "function BJ.onPageOpened(fn) BJ.opened=fn end function BJ.onPageAction(fn) BJ.action=fn end function BJ.call(m,p,cb) BJ.calls=BJ.calls or {};BJ.calls[#BJ.calls+1]={method=m,params=p};if cb then cb(true,{}) end end return BJ")
+ "function BJ.onPageOpened(fn) BJ.opened=fn end function BJ.onPageAction(fn) BJ.action=fn end function BJ.call(m,p,cb) BJ.calls=BJ.calls or {};BJ.calls[#BJ.calls+1]={method=m,params=p};if cb then cb(true,BJ.reply or {}) end end return BJ")
 f:close()
 local got,ready,opened
 local BJ=A.start({path=tmp..'/RacePrep',log=function() end,gridOrder=function(raceID) assert(raceID==3) return {{racerKey='rk2'},{racerKey='rk1'}} end,
@@ -80,6 +80,13 @@ local releasedInfo=bjrInfo.released_2_0_1;releasedInfo.beamjoy={version='2.0.1'}
 BJ.readyFn(releasedInfo);assert(ready and BJ.formatDefs==nil and BJ.caps and not BJ.caps.phases,'released 2.0.1: classic weekends, no format')
 local devInfo=bjrInfo.development_2488;devInfo.beamjoy={version='2.0.1'}
 BJ.readyFn(devInfo);assert(BJ.caps.phases)
+assert(not BJ.caps.pits and not BJ.tyreDefs,'older dev has no pit methods; no tyre registration')
+local pitInfo={methods={},events={},beamjoy={version='2.0.1'}}
+for _,m in ipairs(devInfo.methods) do pitInfo.methods[#pitInfo.methods+1]=m end
+for _,e in ipairs(devInfo.events) do pitInfo.events[#pitInfo.events+1]=e end
+pitInfo.methods[#pitInfo.methods+1]='tyres.register';pitInfo.events[#pitInfo.events+1]='RacerPitEntry';pitInfo.events[#pitInfo.events+1]='RacerPitStop'
+for _,e in ipairs({'RacerPitExit','RacerPitTow','RacerPitReturned'}) do pitInfo.events[#pitInfo.events+1]=e end
+BJ.readyFn(pitInfo);assert(BJ.caps.pits and #BJ.tyreDefs==1 and BJ.tyreDefs[1].id=='fitted','only the fresh fitted compound is offered')
 assert(BJ.formatDefs and BJ.formatDefs[1].id=='weekend' and BJ.formatDefs[1].result=='last','formats.register payload')
 BJ.openWeekend({raceID=3,practiceMinutes=0,qualifyingMinutes=6,raceLaps=9,name='Test weekend'})
 local openedCall=table.remove(BJ.calls)
@@ -120,6 +127,7 @@ local before=#BJ.updates;BJ.refreshCars(5);assert(#BJ.updates==before+1,'open ra
 BJ.refreshCars(99);assert(#BJ.updates==before+1,'no updates to players who never opened the page')
 BJ.setCarFields('run',5,{model='car',carName='Hawk Vipere S',class='B',pi=595})
 local c=BJ.calls[1];assert(c.method=='results.setFields' and c.params.sessionId=='run' and c.params.playerId==5)
+assert(c.params.fields[2].hud==true,'class/PI reaches native BJR HUD')
 assert(c.params.fields[1].value=='Hawk Vipere S' and c.params.fields[2].value=='B 595','native results/PB labels through public API')
 BJ.setCarFields('run',5,{model='car',carName='Hawk Vipere S',class='B',pi=595});assert(#BJ.calls==1,'identical fields do not spam BJR')
 BJ.setCarFields('run',5,{model='car',carName='Hawk Vipere S',class='A',pi=604});assert(#BJ.calls==2,'new grid setup refreshes fields')
@@ -170,5 +178,16 @@ assert(BJ.syncWeather({enabled=true,cloudCover=.9}) and not BJ.syncWeather({enab
 answer(false,{message='busy'})
 assert(BJ.syncWeather({enabled=true,cloudCover=.9}) and #BJ.calls==n+2,'refused: sent again next time')
 BJ.call=realCall
+-- Exercise the actual event/call wiring, not only the pure history helper.
+BJ.events.RacerPitTow({sessionId='tow',phaseIndex=1,racer={id=9,racerKey='r',pitLaps={1,2}}})
+BJ.events.RaceFinished({sessionId='tow',phaseIndex=1,results={{id=9,racerKey='r',finished=true,totalMs=60000,laps={{lap=1,timeMs=60000}}}}})
+assert(got.rows[1].lapList[1].pit,'tow evidence excludes laps without waiting for a poll')
+BJ.events.RacerPitEntry({sessionId='pit',phaseIndex=1,lap=1,racer={id=1,racerKey='r'}})
+BJ.events.RaceFinished({sessionId='pit',phaseIndex=1,results={{id=9,racerKey='r',finished=true,totalMs=121000,laps={{lap=1,timeMs=60000},{lap=2,timeMs=61000}}}}})
+assert(got.rows[1].lapList[1].pit and got.rows[1].lapList[2].invalid and got.rows[1].total==121000,'entry event reaches frozen result, reconnect safe')
+BJ.reply={sessions={{sessionId='polled',phaseIndex=1,racers={{id=9,racerKey='r',pitLaps={2,3}}}}}}
+BJ.call('races.sessions',{},function()end);BJ.reply=nil
+BJ.events.RaceFinished({sessionId='polled',phaseIndex=1,results={{id=9,racerKey='r',finished=true,totalMs=120000,laps={{lap=1,timeMs=60000},{lap=2,timeMs=60000}}}}})
+assert(not got.rows[1].lapList[1].invalid and got.rows[1].lapList[2].pit,'full session sync also reaches result')
 os.execute('rm -rf '..tmp)
 print('PASS: BJR API bridge: one event result, phase payload, racer-key grid, BJR penalties, menu rail and helper loading')

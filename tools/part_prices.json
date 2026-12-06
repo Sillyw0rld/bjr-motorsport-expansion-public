@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "description": "Career prices for generated upgrade parts: information.value = max(minValue, round(carValue * fractions[kind][tier|default])). carValue is the car's export Value (defaultCarValue when absent). Parts that already carry a numeric information.value keep it.",
+  "defaultCarValue": 30000,
+  "minValue": 25,
+  "fractions": {
+    "tyre": {
+      "default": 0.020,
+      "stock": 0.010,
+      "sport": 0.020,
+      "semi_slick": 0.030,
+      "race_hard": 0.035,
+      "race_medium": 0.040,
+      "race_soft": 0.045,
+      "race_supersoft": 0.050
+    },
+    "brake": {
+      "default": 0.050,
+      "street": 0.030,
+      "sport": 0.050,
+      "race": 0.080
+    },
+    "aero": {
+      "default": 0.070,
+      "street": 0.040,
+      "sport": 0.070,
+      "race": 0.120
+    },
+    "body": {
+      "default": 0.080,
+      "street": 0.050,
+      "sport": 0.080,
+      "race": 0.150
+    },
+    "bodyHolder": {
+      "default": 0.002
+    },
+    "engine": {
+      "default": 0.040,
+      "street": 0.030,
+      "sport": 0.040,
+      "race": 0.080
+    },
+    "induction": {
+      "default": 0.120,
+      "sport": 0.120,
+      "race": 0.200
+    },
+    "engineHub": {
+      "default": 0.002
+    },
+    "swap": {
+      "default": 0.350
+    },
+    "swapPart": {
+      "default": 0.050
+    },
+    "drivetrain": {
+      "default": 0.080
+    },
+    "default": {
+      "default": 0.020
+    }
+  }
+}

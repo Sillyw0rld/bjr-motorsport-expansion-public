@@ -9,6 +9,54 @@
 --  * phases and penalties: BJR owns the clocks, standings and final totals.
 -- Lives in our own plugin folder, so `bj update` cannot remove it.
 local M={}
+-- The development updater did not bump build 2488 when pits landed.
+M.REVIEWED_PITS_COMMIT='5210ec5f8736934b71899858b9aaa5205fc5b696'
+local function pitLap(r,lap)
+ for _,n in ipairs(r.pitLaps or {}) do if tonumber(n)==tonumber(lap) then return true end end
+ return false
+end
+-- API result rows omit pitLaps on the reviewed build. Retain the public
+-- entry/session evidence by session + phase + racerKey, including reconnects.
+function M.pitHistory()
+ local runs={};local H={}
+ local function phase(d)
+  local id=tostring(d.sessionId);runs[id]=runs[id] or {}
+  local i=tonumber(d.phaseIndex) or 1;runs[id][i]=runs[id][i] or {};return runs[id][i]
+ end
+ local function key(r)return tostring(r.racerKey or ('player:'..tostring(r.id)))end
+ function H.remember(d,entry)
+  if type(d)~='table' or not d.sessionId then return end
+  local p=phase(d)
+  for _,r in ipairs(d.racers or d.grid or (d.racer and {d.racer}) or {}) do
+   if type(r.pitLaps)=='table' then
+    p[key(r)]={};for _,n in ipairs(r.pitLaps) do p[key(r)][#p[key(r)]+1]=n end
+   end
+  end
+  if entry and type(d.racer)=='table' then
+   local lap=tonumber(d.lap);if not lap or lap<1 or lap%1~=0 then return end
+   local k=key(d.racer);p[k]=p[k] or {}
+   for _,n in ipairs({lap,lap+1}) do
+    local seen=false;for _,v in ipairs(p[k]) do if v==n then seen=true end end
+    if not seen then p[k][#p[k]+1]=n end
+   end
+  end
+ end
+ function H.sync(sessions)
+  local present={}
+  for _,d in ipairs(sessions or {}) do H.remember(d);if d.sessionId then present[tostring(d.sessionId)]=true end end
+  for id in pairs(runs) do if not present[id] then runs[id]=nil end end
+ end
+ function H.annotate(d)
+  if type(d)~='table' or not d.sessionId then return d end
+  local p=(runs[tostring(d.sessionId)] or {})[tonumber(d.phaseIndex) or 1] or {}
+  for _,r in ipairs(d.results or {}) do
+   if p[key(r)] then r.pitLaps=p[key(r)] end
+  end
+  return d
+ end
+ function H.clear(id)if id then runs[tostring(id)]=nil else runs={} end end
+ return H
+end
 M.REQUIRED_VERSION='2.0.1'
 -- the BJR development build BJR:ME's phase weekends were tested with
 M.TESTED_DEV='BJR development build 2488'
@@ -35,7 +83,7 @@ function M.result(d)
   for _,l in ipairs(r.laps or {}) do
    local sectors={}
    for k,t in ipairs(l.sectorsMs or {}) do sectors[k]=t end
-   row.lapList[#row.lapList+1]={lap=l.lap,time=l.timeMs,sectors=sectors}
+   row.lapList[#row.lapList+1]={lap=l.lap,time=l.timeMs,sectors=sectors,invalid=pitLap(r,l.lap) or nil,pit=pitLap(r,l.lap) or nil}
   end
   -- BJR's authoritative race time already includes every accepted penalty.
   if r.finished then row.total=r.totalMs end
@@ -79,11 +127,11 @@ function M.qualifyingView(previous,cutsFor)
  for i,r in ipairs(picked.results or {}) do
   local best=r.bestLapMs
   local mine=cuts and cuts[tostring(r.racerKey)]
-  if mine and type(r.laps)=='table' then
+  if (mine or #(r.pitLaps or {})>0) and type(r.laps)=='table' then
    best=nil
    for _,l in ipairs(r.laps) do
     local t=tonumber(l.timeMs)
-    if t and (tonumber(mine[tostring(l.lap)]) or 0)==0 and (not best or t<best) then best=t end
+    if t and not pitLap(r,l.lap) and (tonumber((mine or {})[tostring(l.lap)]) or 0)==0 and (not best or t<best) then best=t end
    end
   end
   rows[i]={playerID=r.id,racerKey=r.racerKey,name=r.name,best=best,position=r.position,order=i}
@@ -173,6 +221,12 @@ end
 --- start: available or missing on this BeamJoy-Revived)
 M.USES={
  {'Grid','hook','gridOrder','starting order: qualifying, reverse, handicap, skill, safety'},
+ {'Pits','method','tyres.register','fresh fitted compound in BJR pit menu'},
+ {'Pits','event','RacerPitEntry','pit laps excluded from best laps'},
+ {'Pits','event','RacerPitStop','BJR-validated service completion'},
+ {'Pits','event','RacerPitExit','pit-lap state on exit'},
+ {'Pits','event','RacerPitTow','pit-lap state after towing'},
+ {'Pits','event','RacerPitReturned','pit-lap state after phase return'},
  {'Eligibility','hook','raceJoin','minimum driver ratings'},
  {'Eligibility','hook','raceReady','driver rating and spec-car checks'},
  {'Awards','event','RacePositionsChanged','positions observed, not assumed overtakes'},
@@ -225,7 +279,7 @@ end
 function M.capabilities(info)
  local missing={}
  for _,line in ipairs(M.report(info).missing) do missing[line:match('^(%S+)')]=true end
- return {phases=not missing.Phases,penalties=not missing.Penalties,join=not missing.Eligibility,awards=not missing.Awards}
+ return {phases=not missing.Phases,penalties=not missing.Penalties,join=not missing.Eligibility,awards=not missing.Awards,pits=not missing.Pits}
 end
 
 --- the yellow startup block for each fallback in use (empty with everything present)
@@ -260,9 +314,13 @@ function M.start(o)
  if not ok or type(BJ)~='table' then o.log('BJR API helper failed to load: '..tostring(BJ));return nil end
  BJ.init('RacePrep')
  -- the first successful answer of each method BJR:ME calls, once in the log
+ local pitHistory=M.pitHistory()
  local answered,call={},BJ.call
  BJ.call=function(method,params,callback)
   return call(method,params,function(ok,result)
+   if ok and method=='races.sessions' and type(result)=='table' then
+    pitHistory.sync(result.sessions)
+   end
    if ok and not answered[method] then answered[method]=true;o.log('BJR API ✓ '..tostring(method)..' answered') end
    if callback then return callback(ok,result) end
   end)
@@ -303,6 +361,7 @@ function M.start(o)
   BJ.call('race.penalize',{sessionId=sessionId,racerKey=racerKey,ms=ms,reason=reason},callback)
  end
  BJ.on('RaceCountdown',function(d)
+  pitHistory.remember(d)
   if d and d.sessionId then lockedGrids[tostring(d.sessionId)]=true;countdowns[tostring(d.sessionId)]=true end
   if d and o.countdown then o.countdown(d) end
  end)
@@ -322,12 +381,13 @@ function M.start(o)
   if fieldSignatures[key]==sig then return end
   BJ.call('results.setFields',{sessionId=runID,playerId=tonumber(pid),fields={
    {key='car',label='Car',value=name,color='muted'},
-   {key='class_pi',label='Class / PI at race start',value=badge,color='accent'},
+   {key='class_pi',label='Class / PI at race start',value=badge,color='accent',hud=true},
   }},function(ok,err)
    if ok then fieldSignatures[key]=sig else o.log('BJR car labels: '..tostring(err and err.message or err)) end
   end)
  end
  BJ.on('RaceClosed',function(d)
+  pitHistory.clear(d and d.sessionId)
   lockedGrids[tostring(d and d.sessionId)]=nil
   countdowns[tostring(d and d.sessionId)]=nil;pendingPenalties[tostring(d and d.sessionId)]=nil
   if o.closed then o.closed(d) end
@@ -336,7 +396,7 @@ function M.start(o)
   for key in pairs(fieldSignatures) do if key:sub(1,#prefix)==prefix then fieldSignatures[key]=nil end end
  end)
  BJ.on('PlayerLeft',function(d) local pid=d and tonumber(d.id);if pid then openedCars[pid]=nil end end)
- BJ.on('MapChanged',function(d) if o.mapChanged then o.mapChanged(d) end end)
+ BJ.on('MapChanged',function(d) pitHistory.clear();if o.mapChanged then o.mapChanged(d) end end)
  -- weather changed in BJR's own panel (not by BJR:ME): read back into the track settings
  BJ.on('EnvironmentChanged',function(d)
   if type(d)~='table' or d.by=='RacePrep' or not o.environmentChanged then return end
@@ -345,11 +405,16 @@ function M.start(o)
  BJ.on('RacesChanged',function(d) if o.racesChanged then o.racesChanged(d) end end)
  BJ.onReady(function(info)
   o.log('BJR plugin API ready (BeamJoy '..tostring(info and info.beamjoy and info.beamjoy.version)..'; BJR:ME requires '..M.REQUIRED_VERSION..'+)')
+  pitHistory.clear()
   weatherSent=nil -- BJR (re)started: send the track weather again
   local r=M.report(info)
   for _,line in ipairs(r.ok) do o.log('BJR API ✓ '..line) end
   for _,line in ipairs(r.missing) do o.log('BJR API ✗ '..line..' missing on this BeamJoy-Revived: that feature is off') end
   BJ.caps=M.capabilities(info)
+  if BJ.caps.pits and BJ.tyreOptions then
+   BJ.tyreOptions({{id='fitted',label='Fresh fitted compound'}})
+   o.log('Pits: BJR owns fuel, repair, timing and penalties; Motorsport refreshes the fitted compound only.')
+  end
   for _,line in ipairs(M.fallbackLines(BJ.caps,M.TESTED_DEV)) do (o.warn or o.log)(line) end
   if BJ.formats and BJ.caps.phases then BJ.formats({Weekend.format(o.weekendDefaults and o.weekendDefaults() or {})}) end
   if o.ready then o.ready(info) end
@@ -390,20 +455,30 @@ function M.start(o)
  BJ.hook('gridOrder',function(q)
   if not Weekend.isRacePhase(q) then return {} end
   local s=type(q)=='table' and q.session or {}
+  for i,p in ipairs(q.previous or {}) do pitHistory.annotate({sessionId=s.sessionId,phaseIndex=i,results=p.results}) end
   local cutsFor=o.phaseCuts and function(i) return o.phaseCuts(s.sessionId,i) end
   return M.gridAnswer(o.gridOrder(s.raceId,M.qualifyingView(q and q.previous,cutsFor),q and q.racers,s),q and q.racers)
  end)
- BJ.on('RacePhaseFinished',function(d) if type(d)=='table' and o.phaseFinished then o.phaseFinished(d) end end)
- BJ.on('RaceGridOpened',function(d) if type(d)=='table' and o.phaseChanged then o.phaseChanged(d,'grid') end end)
+ BJ.on('RacePhaseFinished',function(d) if type(d)=='table' and o.phaseFinished then o.phaseFinished(pitHistory.annotate(d)) end end)
+ BJ.on('RaceGridOpened',function(d) if type(d)=='table' then pitHistory.remember(d);if o.phaseChanged then o.phaseChanged(d,'grid') end end end)
  BJ.on('RaceGreenLight',function(d)
   if type(d)~='table' then return end
+  pitHistory.remember(d)
   local id=tostring(d.sessionId);countdowns[id]=nil
   local pending=pendingPenalties[id];pendingPenalties[id]=nil
   for _,p in ipairs(pending or {}) do BJ.penalize(p.sessionId,p.racerKey,p.ms,p.reason,p.callback) end
   if o.observation then o.observation('RaceGreenLight',d) end
   if o.phaseChanged then o.phaseChanged(d,'race') end
  end)
- BJ.on('RaceFinished',function(d) if type(d)=='table' then o.result(M.result(d)) end end)
+ BJ.on('RacerPitEntry',function(d) pitHistory.remember(d,true) end)
+ for _,event in ipairs({'RacerPitStop','RacerPitExit','RacerPitTow','RacerPitReturned'}) do
+  local name=event
+  BJ.on(name,function(d)
+   pitHistory.remember(d)
+   if name=='RacerPitStop' and o.observation then o.observation(name,d) end
+  end)
+ end
+ BJ.on('RaceFinished',function(d) if type(d)=='table' then o.result(M.result(pitHistory.annotate(d)));pitHistory.clear(d.sessionId) end end)
  return BJ
 end
 return M

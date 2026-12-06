@@ -11,6 +11,7 @@ not mean every new feature below has been exercised in a real multiplayer race.
 | Ratings, Automation workshop, conversions and Setup | Earlier game measurements and maintainer-server use; automated checks for ratings, parts and permissions | More cars, same-PI races and other server setups |
 | BeamNG factory/add-on parts | Earlier isolated-game part checks; factory configuration matching checked against saved car information | Tyre PI accuracy and wider model coverage |
 | Rubbered line, marbles, wind and weather | Earlier in-game visual checks and maintainer-server use | Different maps, graphics settings and long sessions |
+| BJR pits | Pinned installed API/source review; offline public helper/registration, fuel, HUD and pit-lap tests | Actual pit entry/service/exit, KTS wear/heat preservation, tow and penalties with two players |
 | BJR phase weekends and HUD | Automated phase/grid/result checks and browser previews | A full race night on a compatible phase-enabled BJR build |
 | Verified/class Rivals, weekly targets, ghosts and moderation | Automated timing/gate/configuration and recorded-car checks; visual previews | Real network timing, ghost playback, reconnects and map changes |
 | Awards, presets, shared tunes and strategy | Automated logic and UI checks | Race-night awards, tune exchange and fuel use across more cars |
@@ -35,7 +36,7 @@ See [how changes are tested](methodology/TESTING.md) for the wider process.
   unchanged local vehicle physics or detect every shortcut between gates.
 - **Native tyre PI is still being refined.** Workshop performance figures are
   estimates, not measured lap promises. Driver contacts/distance include data
-  reported by players' games. Fuel strategy adds no pit servicing.
+  reported by players' games. Pit servicing remains BJR's own; the pit integration has not yet been live-tested.
 - **Data protection differs by file.** Newer progression/crew/season/inbox files
   stop writing when damaged; some older settings/profile/track files instead
   use defaults or skip unreadable entries. Restore backups before restarting or

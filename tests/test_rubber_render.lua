@@ -42,7 +42,8 @@ do
   assert(math.abs(d.y-node.y)<=.20000001 and d.z==node.z,'bounded visual movement, height kept')
   assert(d.width>=1.6 and d.width<=2.4 and d.width~=node.width,'width softened within source bounds')
   assert(math.abs(d.alpha-V.ALPHA*.7)<1e-9,'opacity linear in rubber level (builds up lap by lap)')
-  assert(d.scale.y==V.STEP*2 and d.scale.z==2 and d.texture==V.TEXTURE,'same decal method and size')
+  assert(d.scale.y==V.STEP*2 and d.texture==V.TEXTURE,'same decal method and length')
+  assert(math.abs(d.scale.z-(V.DEPTH_MIN+.02))<1e-9,'thin projection box: 0.4 m + the patch rise (2 cm here), never 2 m onto cars')
   assert(d.fadeStart==140 and d.fadeEnd==200,'gentler native distance fade, unchanged draw radius')
   if d.x>175 then distant=true end
  end
@@ -60,7 +61,7 @@ do
  beamng_version='0.39.4.0'
  local old=dofile('client/lua/ge/extensions/raceprep/rubberLine.lua')
  assert(old.visualAlpha(.3)==.3 and old.visualAlpha(0)==0)
- assert(old.VISUAL_TINT==1,'older versions retain their original tint')
+ assert(old.visualTint(0)==1 and old.visualTint(old.ALPHA)==1,'older versions retain their original tint')
  assert(old.VISUAL_WIDTH_SCALE==1,'older versions retain their original displayed width')
  beamng_version='0.40.0.0'
  local new=dofile('client/lua/ge/extensions/raceprep/rubberLine.lua')
@@ -75,8 +76,10 @@ do
  assert(new.draw()==2 and count==2)
  assert(data[1].color.a==new.visualAlpha(data[1].alpha))
  assert(data[2].color.a==new.visualAlpha(data[2].alpha))
- assert(data[1].color.r==new.VISUAL_TINT and data[1].color.g==new.VISUAL_TINT and data[1].color.b==new.VISUAL_TINT)
- assert(new.VISUAL_TINT>0 and new.VISUAL_TINT<1,'charcoal modulation retains texture detail')
+ assert(data[1].color.r==new.visualTint(data[1].alpha) and data[1].color.g==data[1].color.r and data[1].color.b==data[1].color.r)
+ assert(data[2].color.r<data[1].color.r,'more rubber draws darker (tint carries the build-up on 0.40)')
+ assert(new.visualTint(0)==new.TINT_FRESH and new.visualTint(new.ALPHA)==new.TINT_FULL)
+ assert(new.TINT_FULL<.3 and new.TINT_FRESH<.6 and new.TINT_FRESH>new.TINT_FULL,'0.40 draws dark rubber (tint >= 1 renders white); fresh is lighter than full')
  assert(data[1].scale.x==data[1].width*1.35,'wider visual footprint retains measured width variation')
  assert(data[1].width==2 and data[2].width==2,'recorded and extracted widths are unchanged')
  assert(data[1].color.a<data[2].color.a and data[2].color.a<=1)
@@ -84,4 +87,56 @@ do
  local n=created;new.draw();assert(created==n,'0.40 correction creates no objects per frame')
  beamng_version=previous
  print('PASS: 0.40 visual alpha remap, monotonic buildup, unchanged older versions and cache')
+end
+
+-- Projection depth: thin on flat road, grows with the patch's own rise,
+-- capped at the old 2 m (steep crests keep reaching the surface).
+do
+ local D=dofile('client/lua/ge/extensions/raceprep/rubberLine.lua')
+ assert(D.depthFor(0)==D.DEPTH_MIN and D.DEPTH_MIN<=.5,'flat road: box stays below car sills')
+ assert(math.abs(D.depthFor(-.3)-(D.DEPTH_MIN+.3))<1e-9,'downhill rise counts like uphill')
+ assert(D.depthFor(5)==D.DEPTH_MAX and D.depthFor(nil)==D.DEPTH_MIN)
+ D.configure({enabled=true,perLap=2,lapsToFull=40},0)
+ D.lines=function() return {{{x=0,y=0,z=0,width=2,level=.5},{x=2,y=0,z=.4,width=2,level=.5},{x=4,y=0,z=.8,width=2,level=.5}}} end
+ D.build()
+ local data,count
+ Engine.Render.DynamicDecalMgr.addDecals=function(t,n) data,count=t,n end
+ assert(D.draw()==3)
+ for i=1,count do assert(data[i].scale.z>=D.DEPTH_MIN and data[i].scale.z<=D.DEPTH_MAX) end
+ local mid
+ for i=1,count do if data[i].x==2 then mid=data[i] end end
+ assert(mid and math.abs(mid.scale.z-(D.DEPTH_MIN+.8))<1e-9,'a sloped patch spans its own rise')
+ print('PASS: decal depth follows the road, not 2 m onto cars')
+end
+
+-- Admin "Line opacity" track setting: visual only, server-wide.
+do
+ local previous=rawget(_G,'beamng_version')
+ local function setup(version)
+  beamng_version=version
+  local R=dofile('client/lua/ge/extensions/raceprep/rubberLine.lua')
+  R.configure({enabled=true,perLap=2,lapsToFull=40},0)
+  R.lines=function() return {{{x=0,y=0,z=0,width=2,level=.2},{x=2,y=0,z=0,width=2,level=.8}}} end
+  R.build()
+  return R
+ end
+ local data,count
+ Engine.Render.DynamicDecalMgr.addDecals=function(t,n) data,count=t,n end
+ local R=setup('0.40.0.0')
+ assert(R.opacity==1,'missing setting = full opacity (today\'s look)')
+ assert(R.draw()==2 and data[1].color.r==R.visualTint(data[1].alpha),'100% draws the unchanged dark tint')
+ local dark=data[1].color.r
+ R.configure({enabled=true,perLap=2,lapsToFull=40,opacity=50},0)
+ assert(R.opacity==.5)
+ assert(R.draw()==2 and data[1].color.r>dark and data[1].color.r<R.FADE_TINT,'50% recolours cached patches lighter, towards the fade tint')
+ assert(data[1].color.a==R.visualAlpha(data[1].alpha),'0.40 keeps the alpha that renders')
+ R.configure({enabled=true,perLap=2,lapsToFull=40,opacity=0},0)
+ count=nil
+ assert(R.draw()==0 and count==nil,'0% hides the line')
+ assert(R.setOpacity(500)==true and R.opacity==1 and R.setOpacity(100)==false,'clamped; unchanged value does not recolour')
+ local O=setup('0.39.4.0')
+ O.configure({enabled=true,perLap=2,lapsToFull=40,opacity=40},0)
+ assert(O.draw()==2 and math.abs(data[1].color.a-data[1].alpha*.4)<1e-9 and data[1].color.r==1,'older versions scale the real alpha')
+ beamng_version=previous
+ print('PASS: line opacity setting (0 hides, cached patches recoloured, alpha on older versions)')
 end

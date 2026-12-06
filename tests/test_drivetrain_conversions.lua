@@ -165,8 +165,8 @@ end
 
 verifyRecipientGraph('hawk_fm5','RWD')
 verifyRecipientGraph('neonna_gt','FWD')
-verifyRecipientGraph('arrow_awd','AWD')
-print('PASS: complete namespaced powertrain graphs verified for RWD (hawk_fm5), FWD (neonna_gt) and AWD (arrow_awd)')
+verifyRecipientGraph('arrow_awd_2_0','AWD')
+print('PASS: complete namespaced powertrain graphs verified for RWD (hawk_fm5), FWD (neonna_gt) and AWD (arrow_awd_2_0)')
 
 -- 2. Engine conversion + Drivetrain conversion compatibility in BOTH installation orders, Undo, Stock restore, and Transmission replacement
 local fm5Info=DrivetrainConversions.info('hawk_fm5')
