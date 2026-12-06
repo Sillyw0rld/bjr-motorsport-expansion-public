@@ -8,14 +8,9 @@
 -- a little below air on clear nights. The asphalt follows that target slowly
 -- (heat soak), so the hottest track comes in the early afternoon.
 --
--- The value reaches Kagoni Tyre Simulation (KTS), unmodified, through its own
--- "tyreWearMailboxEnvTemp" mailbox: stock KTS takes road temperature as that
--- value minus 3 C, so the track temperature + 3 is sent several times a second
--- (KTS's own script sends the plain air temperature only every 30 s and on
--- spawn, so ours is the value in use). Side effect: KTS also uses that value
--- as the air its tyres cool towards. The older "ktsRoadTempC" mailbox
--- (degrees C as text, or "off") is still sent for tyre mods that read it.
--- Without a tyre mod it is display only.
+-- The road-only mailbox (degrees C as text, or "off") feeds the optional
+-- KTS runtime bridge and tyre mods that read it. Engine air stays native.
+-- Without a compatible tyre mod the model drives the overlay only.
 --
 -- API for other mods (GE Lua):
 --   roadTemperature.get()             -> { air, track, target, cloud, wet, fixed, fixedSource } or nil
@@ -33,9 +28,6 @@ local WET_FACTOR = 0.25        -- rain keeps the surface near air temperature
 local NIGHT_COOLING_C = 3      -- clear-sky radiative cooling at night
 local JUMP_C = 15              -- bigger changes are applied at once, no soak
 local MAILBOX = "ktsRoadTempC"
-local KTS_MAILBOX = "tyreWearMailboxEnvTemp" -- stock KTS: road = value - 3 C
-local KTS_ROAD_OFFSET_C = 3
-local KTS_SEND_S = 0.25
 local SETTINGS_FILE = "settings/roadTemperature.json"
 
 local clock = 0
@@ -43,7 +35,6 @@ local nextUpdate = 0
 local state          -- last computed values
 local fixedC, fixedSource
 local sentToTyres = false
-local nextKts = 0
 local settings = { showOverlay = true }
 
 local function loadSettings()
@@ -60,18 +51,6 @@ end
 local function send(value)
     if be and be.sendToMailbox then
         be:sendToMailbox(MAILBOX, value)
-    end
-end
-
---- stock KTS: track + 3 (it subtracts 3 for the road); nil hands back the real air temperature
-local function sendKts(trackC)
-    if not (be and be.sendToMailbox) then return end
-    if trackC then
-        be:sendToMailbox(KTS_MAILBOX, trackC + KTS_ROAD_OFFSET_C)
-    else
-        local env = rawget(_G, "core_environment")
-        local airK = env and env.getTemperatureK and tonumber(env.getTemperatureK())
-        if airK and airK > 0 then be:sendToMailbox(KTS_MAILBOX, airK - 273.15) end
     end
 end
 
@@ -113,7 +92,6 @@ local function update()
     if not air then
         if sentToTyres then
             send("off")
-            sendKts(nil)
             sentToTyres = false
         end
         state = nil
@@ -212,22 +190,26 @@ M.onUpdate = function(dtReal)
             log("E", "roadTemperature", tostring(err))
         end
     end
-    if state and clock >= nextKts then
-        nextKts = clock + KTS_SEND_S
-        sendKts(state.track)
-    end
     drawOverlay()
 end
 
-M.onVehicleSpawned = function()
-    nextKts = 0 -- KTS sends the plain air temperature on spawn: replace it at once
+-- Single-player owns this activation. BJR keeps its vehicle lifecycle.
+local function loadSinglePlayerKts(vehicle)
+    if not vehicle or rawget(_G, "raceprepBJR") then return end
+    if not FS or not FS:fileExists("/lua/vehicle/extensions/auto/luukstyrethermalsandwear.lua")
+        or FS:fileExists("/lua/ge/extensions/beamjoy/main.lua") then return end
+    vehicle:queueLuaCommand('extensions.load("raceprepKTS")')
+end
+
+M.onVehicleSpawned = function(id)
+    nextUpdate = 0
+    if id and getObjectByID then loadSinglePlayerKts(getObjectByID(id)) end
 end
 
 M.onClientEndMission = function()
     state = nil
     if sentToTyres then
         send("off")
-        sendKts(nil)
         sentToTyres = false
     end
 end
@@ -235,12 +217,14 @@ end
 M.onExtensionUnloaded = function()
     if sentToTyres then
         send("off")
-        sendKts(nil)
     end
 end
 
 M.onExtensionLoaded = function()
     loadSettings()
+    for _, vehicle in ipairs(getAllVehicles and getAllVehicles() or {}) do
+        loadSinglePlayerKts(vehicle)
+    end
     log("I", "roadTemperature", "Road Temperature (Motorsport Expansion) loaded")
 end
 

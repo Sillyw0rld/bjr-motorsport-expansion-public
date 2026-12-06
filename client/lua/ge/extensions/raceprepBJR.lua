@@ -6,21 +6,27 @@
 local autoWorker
 local M={visible=false,tab='setup'}
 local Frontend=require('ge/extensions/raceprep/frontend')
-local RatingStep=require('ge/extensions/raceprep/ratingStep')
 local isCareer
 local Career
+-- Multiplayer-only modules are absent from the standalone career package, so
+-- the host binding must never assume the BJR file exists: start inert and let
+-- careerMode() bind whichever host this build actually ships.
 local H={ready=function() return false end,send=function() end,notice=function() end,session=function() return nil end,_stub=true}
 local careerProbeAt=-1e9
+local function bindHost()
+ local ok,h=pcall(require,isCareer and 'ge/extensions/raceprep/career/host' or 'ge/extensions/raceprep/bjr/host')
+ if ok and type(h)=='table' then H=h end
+end
+-- The career marker can fail to read during the VFS remount on a level or
+-- mission transition. Bind the workshop broker the moment the marker reads
+-- true and rebind the host with it; probe at most every ~2s so the
+-- multiplayer path is not paying a require on every update.
+-- Wall time for throttles: os.clock() is CPU time and lags badly under
+-- load, which would delay the career-mode rebind by ~30x.
 local function wallNow()
  local f=Engine and Engine.Platform and Engine.Platform.getSystemTimeMS
  return f and f()/1000 or os.clock()
 end
-local function bindHost()
- local ok,h=pcall(Frontend.host)
- if ok and type(h)=='table' then H=h end
-end
--- A transition can remount the VFS after this extension loads. Keep retrying
--- a negative career marker and bind the workshop broker as soon as it reads.
 local function careerMode()
  if Career~=nil then return true end
  local now=wallNow()
@@ -43,6 +49,11 @@ local function bodyAdapter(d) return NativeWeight.native(d,U.catalog) and Native
 local P=require('ge/extensions/raceprep/tuningPolicy')
 local Setup=require('ge/extensions/raceprep/bjr/setup')
 local AutoRatingWorker=require('ge/extensions/raceprep/autoRatingWorker')
+-- Motorsport: Ascension: the multiplayer-only modules stay BJR-side and are
+-- not shipped in the standalone career package. Small stubs keep every call
+-- site byte-identical; they are also the fallback when a VFS flake makes
+-- career detection miss at load (the missing require must not kill the
+-- module — careerMode() heals the binding afterwards).
 local stubRivals={active=function() return false end,view=function() return {} end,rules=function() return nil end,resetLap=function() end,stop=function() end,setGhosts=function() end,update=function() end,draw=function() end,receive=function() end,goToStart=function() return false,'Rivals needs a BeamJoy server.' end}
 local stubStrategy={view=function() return {} end,sample=function() end,reset=function() end}
 local stubGrid={snapshot=function() return nil end,RATING_FIELDS={}}
@@ -76,6 +87,7 @@ local function library()
 end
 
 local UR=require('ge/extensions/raceprep/upgradeRules')
+-- the career workshop broker: shop-entry map, cart, money and session ownsership
 -- v2.<minor>.<patch>.<build>, written by build_bjr.py ("dev" when run from source)
 local versionInfo=jsonReadFile and jsonReadFile('/lua/ge/extensions/raceprep/version.json') or {}
 local pending={tune=false,diff=false,upgrades=false}
@@ -89,8 +101,10 @@ local nextFuel=0
 local fuelReapplyAt -- grid teleport reset refilled the tanks: put the chosen levels back
 local resultNotice=0
 local clock,nextPush,nextKTS,nextDriving=0,0,0,0
+local defaultAppsFailed=false
 local nextTimingError,lastTimingStatus=0,nil
 local cachedRows,cachedData={},nil
+local ductSentKey
 local drivingIdleSent=nil
 local extChecked,diffVdata={},{}
 local readyHook,uiReady=false,false
@@ -115,6 +129,19 @@ local function rules()
 end
 local function data()
  local v=own();return v and core_vehicle_manager.getVehicleData(v:getID()),v
+end
+local function sendBrakeDucts(d,v,force)
+ if not d or not v or not be or not be.sendToMailbox then return end
+ local policy=require('ge/extensions/raceprep/brakeDucts')
+ local values,kind=policy.mailboxValues(d,U.catalog)
+ if not values then
+  ductSentKey=tostring(v:getID())..':'..tostring(d.vdata)..':'..kind
+  return
+ end
+ local key=table.concat({tostring(v:getID()),tostring(d.vdata),tostring(values[1]),tostring(values[2])},':')
+ if not force and ductSentKey==key then return end
+ be:sendToMailbox('tyreWearMailboxDuct',serialize(values))
+ ductSentKey=key
 end
 local function reject(text) lastError=text;H.notice(text);return false end
 --- may this player do it? (Motorsport settings > Permissions, decided by the
@@ -183,6 +210,8 @@ local function rebuild(operation)
  local v=own();if not v then return reject('Choose your own car.') end
  if fuelOp or fuelRestore then return reject('Wait for the current setup change.') end
  if careerMode() then
+  -- career respawns the car from inventory state itself (fuel included):
+  -- the VE fuel round-trip has no session vehicle to ride on, so run now.
   local ok,result,why=pcall(operation)
   if not ok or result==false then return reject(why or tostring(result)) end
   return true
@@ -227,6 +256,7 @@ local function fuelTick()
    v:queueLuaCommand('extensions.load("raceprepFuel") raceprepFuel.apply('..serialize(r.values)..','..string.format('%q',r.token)..')')
   end
  end
+ if H.pitFuelManaged and H.pitFuelManaged() then fuelReapplyAt=nil end
  if fuelReapplyAt and clock>=fuelReapplyAt and not fuelOp and not fuelRestore then
   fuelReapplyAt=nil
   -- percent of each tank's own capacity, so no fresh tank reading is needed
@@ -241,28 +271,35 @@ end
 M.onVehicleResetted=function(id)
  RivalsSession.resetLap(id);Strategy.reset()
  local gaps=package.loaded['ge/extensions/raceprep/bjr/raceGaps'];if gaps then gaps.reset() end
- local v=own();if not v or v:getID()~=id or not next(fuelTargets) then return end
+ local v=own();if v and v:getID()==id then
+  local d=data()
+  sendBrakeDucts(d,v,true)
+ end
+ if not v or v:getID()~=id or not next(fuelTargets) then return end
+ if H.pitFuelManaged and H.pitFuelManaged() then fuelReapplyAt=nil;return end
  local s=H.session and H.session()
  if type(s)=='table' and (s.state=='GRID' or s.state=='COUNTDOWN') then fuelReapplyAt=clock+.3 end
+end
+M.onVehicleSpawned=function(id)
+ local v=own();if not v or v:getID()~=id then return end
+ ductSentKey=nil
+ local d=data()
+ sendBrakeDucts(d,v,true)
 end
 
 M.readyProblem=function()
  local v=own();if not H.ready() then return 'Waiting for BJR.' end
- if careerMode() then
-  if not v then return 'Choose your own car first.' end
-  if pending.tune or pending.diff then return 'Apply or discard your setup/differential changes.' end
-  if pending.upgrades then return 'Apply or discard your upgrade changes.' end
-  if fuelOp or fuelRestore then return 'Applying setup and restoring fuel.' end
-  return nil
- end
- if not runtime() or not runtime().isServerManaged() then return 'Waiting for Motorsport Expansion server rules.' end
- if clock-hostSeen>5 then return "Waiting for the BeamJoy-Revived plugin API (BJR 2.0 or newer, started with the server)." end
+ -- Motorsport: Ascension: career has no server plugin or BJR bridge; the
+ -- workshop gates on the shopping session instead of race-ready checks.
+ if not careerMode() and (not runtime() or not runtime().isServerManaged()) then return 'Waiting for Motorsport Expansion server rules.' end
+ if not careerMode() and clock-hostSeen>5 then return "Waiting for the BeamJoy-Revived plugin API (BJR 2.0 or newer, started with the server)." end
  if not v then return 'Choose your own car first.' end
  local d=data();if not d then return 'Waiting for car data.' end
  if draftRevision and draftRevision~=tostring(d.vdata) then pending={tune=false,diff=false,upgrades=false};draftPreviewChanges={};draftChoices={};draftRevision=nil end
  if pending.tune or pending.diff then return 'Apply or discard your setup/differential changes.' end
  if pending.upgrades then return 'Apply or discard your upgrade changes.' end
  if fuelOp or fuelRestore then return 'Applying setup and restoring fuel.' end
+ if careerMode() then return nil end
  local setupProblem=Setup.specProblem(d,rules()) or Setup.aeroProblem(d,rules()) or Setup.diffProblem(d,rules(),runtime().diffSettings[v:getID()],devices(v)) or
   bodyAdapter(d).problem(d,U.catalog) or Setup.hiddenProblem(d)
  if setupProblem then return setupProblem end
@@ -321,12 +358,11 @@ local function vehicleBadges()
  return out
 end
 M.snapshot=function()
- local career=careerMode()
  local d,v=data();local r=runtime()
  local level=getCurrentLevelIdentifier and getCurrentLevelIdentifier()
  if not M.visible then
   local out={autoRating=autoWorker and autoWorker.view() or {},level=level,ruleStore=r and r.rules,ruleDefaults=r and r.DEFAULT_RULES,rulesStatus=r and r.rulesStatus,
-   ready=H.ready(),visible=false,frontend=career and 'ascension' or nil,railPage=M.railPage==true,openRequest=M.openRequest,openFull=M.openFull==true,resultNotice=resultNotice,
+   ready=H.ready(),visible=false,frontend=careerMode() and 'ascension' or nil,railPage=M.railPage==true,openRequest=M.openRequest,openFull=M.openFull==true,resultNotice=resultNotice,
    draftReset=M.draftReset or 0,version=versionInfo.version or 'dev',tab=M.tab,vehicleBadges=vehicleBadges()}
   if v and d then
    local e,why=rating(v)
@@ -340,7 +376,7 @@ M.snapshot=function()
  local line=require('ge/extensions/raceprep/rubberLine')
  local raceList={};for _,race in pairs(beamjoy_races and beamjoy_races.data or {}) do raceList[#raceList+1]={id=race.id,name=race.name} end
  table.sort(raceList,function(a,b) return a.name<b.name end)
- local out={autoRating=autoWorker and autoWorker.view() or {},level=level,ruleStore=r and r.rules,ruleDefaults=r and r.DEFAULT_RULES,results=M.results,message=M.message,ready=H.ready(),visible=M.visible,frontend=career and 'ascension' or nil,railPage=M.railPage==true,openRequest=M.openRequest,openFull=M.openFull==true,vehicleBadges=vehicleBadges(),environment=(function() local ok,e=pcall(require('ge/extensions/raceprep/raceEnvironment').live);return ok and e or nil end)(),version=versionInfo.version or 'dev',tab=M.tab,canEdit=can('rules'),rules=rules(),
+ local out={autoRating=autoWorker and autoWorker.view() or {},level=level,ruleStore=r and r.rules,ruleDefaults=r and r.DEFAULT_RULES,results=M.results,message=M.message,ready=H.ready(),visible=M.visible,railPage=M.railPage==true,openRequest=M.openRequest,openFull=M.openFull==true,vehicleBadges=vehicleBadges(),environment=(function() local ok,e=pcall(require('ge/extensions/raceprep/raceEnvironment').live);return ok and e or nil end)(),version=versionInfo.version or 'dev',tab=M.tab,canEdit=can('rules'),rules=rules(),
   abilities={weekend=can('weekend'),rules=can('rules'),raceControl=can('raceControl'),manageCrews=can('manageCrews')},motorsport=r and r.motorsport,
   weekend=practice.weekend(),announcement=practice.currentAnnouncement(),playerID=H.playerID(),
   -- the race whose rules lock upgrades now (lobby, or the running weekend)
@@ -349,7 +385,7 @@ M.snapshot=function()
    local race=H.race();if race then return race.name end
    local w=practice.weekend();return w and w.raceName or nil
   end)(),
-  serverManaged=career or (r and r.isServerManaged()),serverBridgeReady=career or clock-hostSeen<=5,rulesStatus=r and r.rulesStatus,error=lastError,
+  serverManaged=careerMode() or (r and r.isServerManaged()),serverBridgeReady=careerMode() or clock-hostSeen<=5,rulesStatus=r and r.rulesStatus,error=lastError,
   autoRating=autoWorker and autoWorker.view() or {},strategy=Strategy.view(),rivals=RivalsSession.view(),session=s,grid=Grid.snapshot(s,H.playerID(),raceprepRatings),diffApplied=M.diffApplied or 0,draftReset=M.draftReset or 0,resultNotice=resultNotice,pending=pending,applying=fuelOp~=nil or fuelRestore~=nil,practice=practice.data,myLaps=practice.laps,lastLap=practice.lastLap,
   sessionTiming=practice.status(),practiceActive=practice.active(),currentLapTime=practice.currentLapTime(),sessionRemaining=practice.remaining(),races=raceList,
   control=director.data,adminStatus=director.adminStatus,lights=director.lights,yellow=director.yellow(),falseStart=director.falseStart,
@@ -483,11 +519,12 @@ M.snapshot=function()
    out.lastUpgrade=lc and lc.vehID==v:getID() and lc.model==model and lc or nil
   end
  end
+ if Career then Career.snapshot(out,v,d) end
  return out
 end
 -- The native selector asks this public BJR hook for every pickable tile.
 M.onBJRequestCanSpawnVehicle=function(req,model,config,action)
- if H.onGrid() then Selector.authorize(req,model,config,rules(),raceprepRatings) end
+ if H.onGrid() then require('ge/extensions/raceprep/bjr/selector').authorize(req,model,config,rules(),raceprepRatings) end
 end
 local selectorStamp,selectorBinding
 if Selector==nil then Selector=mpModule('ge/extensions/raceprep/bjr/selector',stubSelector) end
@@ -511,9 +548,9 @@ actions.draft=function(p)
  if type(p.tune)=='boolean' then pending.tune=p.tune end
  if type(p.diff)=='boolean' then pending.diff=p.diff end
  if type(p.upgrades)=='boolean' then pending.upgrades=p.upgrades end
- if checkedDraft and p.parts then local changes=checkedDraft(p);if type(changes)=='table'then draftPreviewChanges=changes;draftChoices=p end end
+ if checkedDraft and p.parts then local changes=checkedDraft(p);if type(changes)=='table'then draftPreviewChanges=changes;draftChoices=p;if Career then Career.draftEstimate(changes) end end end
 end
-actions.discard=function() draftPreviewChanges={};draftChoices={};pending={tune=false,diff=false,upgrades=false};M.draftReset=(M.draftReset or 0)+1 end
+actions.discard=function() draftPreviewChanges={};draftChoices={};pending={tune=false,diff=false,upgrades=false};M.draftReset=(M.draftReset or 0)+1;if Career then Career.discardCart() end end
 local historyAsked=-1e9
 local historyCache
 actions.history=function()
@@ -537,11 +574,12 @@ autoWorker=AutoRatingWorker.new{
  send=function(p) if H.ready() then H.send('RacePrepAutoRating',p)end end,
 }
 actions.rateNow=function() H.send('RacePrepAutoRating',{action='rate'})end
-actions.show=function(p) M.visible=p.value~=false;uiReady=true;nextPush=0;if M.visible then H.send('RacePrepGetChallenges',{});H.send('RacePrepGetPresets',{});H.send('RacePrepGetProgress',{}) elseif careerMode() and Career and Career.active() then Career.close() end end
+actions.show=function(p) M.visible=p.value~=false;uiReady=true;nextPush=0;if M.visible then H.send('RacePrepGetChallenges',{});H.send('RacePrepGetPresets',{});H.send('RacePrepGetProgress',{}) end
+ -- Motorsport: Ascension: closing the window ends the career shopping session
+ if careerMode() and not M.visible and Career and Career.active() then Career.close() end end
 actions.refresh=function() uiReady=true;cachedData=nil;drivingIdleSent=nil;diffVdata={};nextPush=0 end
 actions.tab=function(p) if type(p.name)=='string' then M.tab=p.name:sub(1,30) end end
 actions.openTuning=function()
- if not careerMode() then return false end
  if not Career then return false end
  local ok,err=Career.openTuning();if not ok then return reject(err) end;return true
 end
@@ -562,9 +600,14 @@ actions.part=function(p)
  if not allowed then return reject(reason) end
  local found=false;for _,o in ipairs(row.options or {}) do if o.name==p.name then found=true end end
  if not found then return reject('That part is not compatible with this slot.') end
+ if Career then return rebuild(function() return Career.applyChanges(v:getID(),{{row,p.name}},row.title,rating(v)) end) end
  return rebuild(function() return U.apply(v:getID(),row,p.name,rating(v)) end)
 end
-actions.undo=function() local v=own();if v and H.partsEditable() then return rebuild(function() return U.undo(v:getID()) end) end end
+actions.undo=function()
+ local v=own();if not v or not H.partsEditable() then return end
+ if Career then return rebuild(function() return Career.undo(v:getID()) end) end
+ return rebuild(function() return U.undo(v:getID()) end)
+end
 actions.saveSetup=function(p)
  if type(p.name)~='string' or not p.name:match('^[%w _%-]+$') or #p.name>80 then return reject('Use a setup name with letters, numbers, spaces or dashes.') end
  local ok,msg=U.save(p.name);if not ok then return reject(msg) end;M.message=msg;return true
@@ -654,6 +697,7 @@ actions.enginePackage=function(p)
  if not allowed then return reject(why) end
  if not n or n%1~=0 or n<0 or n>3 then return reject('Unknown engine package.') end
  if n>0 then local blocked=ruleBlock({kind='engine',rank=n},nil,true);if blocked then return reject(blocked) end end
+ if Career then return rebuild(function() return Career.applyPackage(v:getID(),n) end) end
  return rebuild(function() return U.applyPackage(v:getID(),n,rating(v)) end)
 end
 actions.bodyStage=function(p)
@@ -661,6 +705,7 @@ actions.bodyStage=function(p)
  local allowed,why=U.allowed('body',rules(),not H.session(),H.onGrid());if not allowed then return reject(why) end
  if type(p.key)~='string' or not bodyAdapter(data()).find(p.key) then return reject('Unknown body stage.') end
  if p.key~='stock' then local blocked=ruleBlock({kind='body',stage=p.key},nil,true);if blocked then return reject(blocked) end end
+ if Career then return rebuild(function() return Career.applyBodyStage(v:getID(),p.key) end) end
  return rebuild(function() return U.applyWeight(v:getID(),p.key,rating(v)) end)
 end
 -- settings changed in BeamNG's tuning menu that racing requires at default
@@ -677,7 +722,10 @@ actions.engineSlots=function()
  for _,row in ipairs(U.list(v:getID())) do
   if row.slot==(info.hubSlot or 'camso_tuning_parameters_engine') and (row.current or '')=='' then
    for _,option in ipairs(row.options or {}) do
-    if option.name==info.hub then return rebuild(function() return U.apply(v:getID(),row,info.hub,rating(v)) end) end
+    if option.name==info.hub then
+     if Career then return rebuild(function() return Career.applyChanges(v:getID(),{{row,info.hub}},'Engine upgrade slots') end) end
+     return rebuild(function() return U.apply(v:getID(),row,info.hub,rating(v)) end)
+    end
    end
   end
  end
@@ -745,6 +793,7 @@ actions.tyre=function(p)
  local allowed,why=U.allowed('tyres',rules(),not H.session(),H.onGrid());if not allowed then return reject(why) end
  local changes,err=tyreChanges(v,{p});if not changes then return reject(err) end
  local stock=U.tyreStock and U.tyreStock(v:getID(),p.axle) or U.catalog.stocks[v:getJBeamFilename()..'/'..p.axle]
+ if Career then return rebuild(function() return Career.applyChanges(v:getID(),changes,p.axle..' tyres: '..p.compound..' '..(stock.widthMM+tonumber(p.offset))..' mm') end) end
  return rebuild(function() return U.applyMany(v:getID(),changes,p.axle..' tyres: '..p.compound..' '..(stock.widthMM+tonumber(p.offset))..' mm',rating(v)) end)
 end
 -- Upgrades > Apply upgrades: every pending part and tyre in one reload.
@@ -788,9 +837,12 @@ actions.upgrades=function(p)
  if #changes==0 then return reject('No upgrade changes to apply.') end
  for _,c in ipairs(changes) do
   if c[1].group=='conversion' and #changes~=1 then return reject('Apply the engine conversion separately, then choose its upgrades.') end
+  if c[1].slot=='Camso_TransferCase' and careerMode() and #changes~=1 then return reject('Apply the drivetrain conversion separately, then choose its differential or gearing upgrades.') end
  end
  pending.upgrades=false;draftPreviewChanges={};draftChoices={}
- if Career then return rebuild(function() return Career.applyChanges(v:getID(),changes,'Upgrades: '..table.concat(labels,', ')) end) end
+ if Career then
+  return rebuild(function() return Career.applyChanges(v:getID(),changes,'Upgrades: '..table.concat(labels,', ')) end)
+ end
  return rebuild(function() return U.applyMany(v:getID(),changes,'Upgrades: '..table.concat(labels,', '),rating(v)) end)
 end
 actions.classPreset=function(p)
@@ -802,9 +854,7 @@ actions.classPreset=function(p)
  nextPush=0
 end
 actions.piPreview=function(p) M.piPreviewEnabled=p.enabled==true end
-actions.quickClass=function()
- M.message='Rating upgrades…';return reject('Rating upgrades are not available yet.')
-end
+actions.quickClass=function() return reject('Quick PI fitting is unavailable until rated estimates are implemented.') end
 actions.fuel=function(p)
  local v=own();if not v or not H.editable() or rules().fuel==false or fuelOp or fuelRestore then return reject('Fuel is locked.') end
  if not fuelSeen or clock-fuelSeen>3 then return reject('Waiting for a fresh tank reading.') end
@@ -827,8 +877,9 @@ actions.tune=function(p)
  end
  local vars={};for k,val in pairs(d.config.vars or {}) do vars[k]=val end;for k,val in pairs(values) do vars[k]=val end
  local prospective={vdata=d.vdata,config={vars=vars}}
- local why=Setup.diffProblem(prospective,rules(),runtime().diffSettings[own():getID()],devices(own())) or Setup.aeroProblem(prospective,rules())
+ local why=Setup.diffProblem(prospective,rules(),runtime() and runtime().diffSettings[own():getID()],devices(own())) or Setup.aeroProblem(prospective,rules())
  if why then return reject(why) end
+ if Career then return rebuild(function() local ok,err=Career.tuneApply(Setup.mergeVars(d,values));if ok then pending.tune=false end;return ok,err end) end
  return rebuild(function() core_vehicle_partmgmt.setConfigVars(Setup.mergeVars(d,values),true);pending.tune=false;return true end)
 end
 actions.aeroReset=function()
@@ -841,7 +892,7 @@ actions.diff=function(p)
  local d,v=data();if not v or not H.tuningEditable() then return reject('Differentials are locked.') end
  if p.preset and not ({race=true,drift=true,stock=true})[p.preset] then return reject('Unknown differential preset.') end
  local requested=p.preset and Setup.preset(p.preset,devices(v)) or p.settings
- if p.preset and p.preset~='stock' then
+ if p.preset and p.preset~='stock' and not careerMode() then
   for _,dev in ipairs(devices(v)) do
    if not P.raceDifferential(d.vdata,dev.position) then requested[dev.name]=(runtime().diffSettings[v:getID()] or {})[dev.name] or {mode='stock'} end
   end
@@ -849,6 +900,12 @@ actions.diff=function(p)
  if type(requested)~='table' then return reject('Missing differential settings.') end
  local values,vars,why=Setup.diffApply(d,rules(),devices(v),requested)
  if not values then return reject(why) end
+ if Career then
+  -- career has no diff-device API: the tuning vars the preset computes apply
+  -- through the tuning session; device modes only exist under BJR.
+  if not next(vars) then return reject('This differential preset needs the BJR server.') end
+  return rebuild(function() local ok,err=Career.tuneApply(Setup.mergeVars(d,vars));if ok then pending.diff=false;M.diffApplied=(M.diffApplied or 0)+1 end;return ok,err end)
+ end
  local function apply()
   runtime().applyDiff(v:getID(),values);pending.diff=false;M.diffApplied=(M.diffApplied or 0)+1
   if next(vars) then core_vehicle_partmgmt.setConfigVars(Setup.mergeVars(d,vars),true) end
@@ -904,8 +961,30 @@ actions.optionalIgnore=function(p)
  H.send('RacePrepOptionalIgnore',{key=p.key:sub(1,20)})
 end
 actions.goToTrack=function() return require('ge/extensions/raceprep/session').goToTrack() end
+-- Motorsport: Ascension career actions (dead letters under the bjr frontend)
+actions.sellPart=function(p)
+ if not Career then return false end
+ local id=tonumber(p.partId)
+ if not id then return reject('Unknown part.') end
+ if Career.sellParts({id}) then M.message='Part sold.';return true end
+ return reject('Only parts in your inventory can be sold.')
+end
+actions.workshopClose=function()
+ if Career then Career.close() end
+ M.visible=false;nextPush=0;return true
+end
 actions.yellow=function(p) if can('raceControl') then require('ge/extensions/raceprep/director').adminYellow(p.enabled==true) end end
 actions.championship=function(p) if can('rules') then require('ge/extensions/raceprep/director').championship(p.action,p) end end
+-- Motorsport: Ascension: the garage computer's Workshop tile opens the
+-- window through the career broker (there is no BeamJoy menu rail to send
+-- RacePrepOpen); identical result: openRequest++ flips the window open.
+-- Defined unconditionally so a late-binding career mode never leaves the
+-- seam nil; nothing calls it in multiplayer.
+M.careerOpen=function(tab)
+ local ok={upgrades=true,setup=true,mycars=true,calendar=true,standings=true,challenges=true,licences=true,travel=true,timetrials=true,garage=true,sponsors=true}
+ if type(tab)=='string' and ok[tab] then M.tab=tab end
+ M.visible=true;uiReady=true;M.openRequest=(M.openRequest or 0)+1;nextPush=0
+end
 M.dispatch=function(request)
  if type(request)~='table' or not actions[request.action] then return false end
  lastError=nil
@@ -915,15 +994,14 @@ M.dispatch=function(request)
 end
 M.onUpdate=function(dt)
  clock=clock+(dt or 0)
- careerMode()
- if not careerMode() then RatingStep.tick(dt or 0) end
  Sidebar.update()
+ careerMode()
  if not H.ready() then
-  if wasReady then M.onServerLeave() end
+  if wasReady and not careerMode() then M.onServerLeave() end
   wasReady=false;return
  end
  wasReady=true
- if not handlerRegistered and (AddEventHandler or Frontend.isCareer()) then
+ if not handlerRegistered and (AddEventHandler or require('ge/extensions/raceprep/frontend').isCareer()) then
   require('ge/extensions/raceprep/net').on('RacePrepRivalNotice',function(wire) local ok,p=pcall(jsonDecode,wire);if ok and type(p)=='table' then guihooks.trigger('RacePrepBJRRivalNotice',p) end end,'raceprepBJR')
   require('ge/extensions/raceprep/net').on('RacePrepRivalGhost',function(wire) local ok,p=pcall(jsonDecode,wire);if ok and type(p)=='table' then actions.rivalsStart(p) end end,'raceprepBJR')
   require('ge/extensions/raceprep/net').on('RacePrepAutoRatingJob',function(wire) local ok,p=pcall(jsonDecode,wire);if ok and type(p)=='table'then autoWorker.receive(p)end end,'raceprepBJR')
@@ -1003,6 +1081,11 @@ M.onUpdate=function(dt)
   nextKTS=clock+1
   if radarEnabled and not ui_vehicleRadarApp and extensions and extensions.load then extensions.load('ui_vehicleRadarApp') end
   local d,v=data();lastVehicle=v or lastVehicle;local rt=runtime()
+  if v and not defaultAppsFailed and not careerMode() then
+   local ok,added=pcall(function() return require('ge/extensions/raceprep/bjr/defaultApps').update() end)
+   if not ok then defaultAppsFailed=true;log('E','raceprepBJR','default HUD apps (stopped): '..tostring(added))
+   elseif #added>0 then log('I','raceprepBJR','default HUD apps added: '..table.concat(added,', ')) end
+  end
   for _,name in ipairs({'roadTemperature','luukstyrethermalsandwear','createbrakeductsliders'}) do
    if not rawget(_G,name) then
     if extChecked[name]==nil then extChecked[name]=FS and FS.fileExists and FS:fileExists('/lua/ge/extensions/'..name..'.lua')==true or false end
@@ -1012,6 +1095,7 @@ M.onUpdate=function(dt)
   local road=roadTemperature and roadTemperature.get and roadTemperature.get()
   if v then
    local id=v:getID()
+   sendBrakeDucts(d,v,false)
    local temp=road and (road.track or road.roadC or road.roadTemp or road.trackTemp or road.temperature)
    v:queueLuaCommand('extensions.load("raceprepKTS") raceprepKTS.setRoadTemperature('..(tonumber(temp) and tostring(temp) or 'nil')..') obj:queueGameEngineLua("if raceprepBJR then raceprepBJR.onKTSStatus("..obj:getID()..","..serialize(raceprepKTS.status)..") end")')
    if rt and (not rt.diffReports[id] or diffVdata[id]~=(d and d.vdata)) then
@@ -1048,7 +1132,7 @@ M.onServerLeave=function()
  guihooks.trigger('RacePrepBJRRivalNotice',{kind='clear'});guihooks.trigger('RacePrepBJRReward',{clear=true});autoWorker.disconnect();M.autoRatings=nil;guihooks.trigger('RacePrepBJRAutoRatings',{});M.challenges=nil;guihooks.trigger('RacePrepBJRChallenges',{});M.preparedRules=nil;M.preparedPreset=nil;M.presetLibrary=nil;local rt=runtime();if rt then rt.presetSessions=nil end;guihooks.trigger('RacePrepBJRPresets',{});M.driverCard=nil;M.progress=nil;M.progressHistory=nil;guihooks.trigger('RacePrepBJRProgress',{});guihooks.trigger('RacePrepBJRLeague',{});guihooks.trigger('RacePrepBJRHistory',{items={},records={}})
  Sidebar.reset()
  Selector.restore(selectorBinding);selectorBinding=nil;selectorStamp=nil
- require('ge/extensions/raceprep/bjr/driving').reset()
+ local driving=package.loaded['ge/extensions/raceprep/bjr/driving'];if driving then driving.reset() end
  guihooks.trigger('RacePrepBJRDriving',{active=false,signals={}})
  pending={tune=false,diff=false,upgrades=false};fuelOp=nil;fuelRestore=nil;fuelRows={};fuelTargets={};fuelRequest=nil;fuelOwner=nil
  drivingIdleSent=nil;diffVdata={}
@@ -1069,7 +1153,7 @@ end
 M.onExtensionUnloaded=function()
  RivalsSession.stop()
  Sidebar.stop()
- Selector.restore(selectorBinding);selectorBinding=nil
+ if Selector then Selector.restore(selectorBinding) end;selectorBinding=nil
  if guihooks then guihooks.trigger('RacePrepBJRDriving',{active=false,signals={}}) end
  local driving=package.loaded['ge/extensions/raceprep/bjr/driving'];if driving then driving.reset() end
  restoreReady()

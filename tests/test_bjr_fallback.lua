@@ -12,6 +12,8 @@ local Api=dofile('server/RacePrep/BJRApi.lua')
 local released,dev=Api.capabilities(info.released_2_0_1),Api.capabilities(info.development_2488)
 assert(not released.phases and not released.penalties and not released.join and not released.awards,'released 2.0.1 lacks phases, race.penalize, raceJoin and award events')
 assert(dev.phases and dev.penalties and dev.join and dev.awards,'development 2488 has every feature')
+local pits=Api.capabilities(info.development_pits_5210ec5f)
+assert(pits.pits and not dev.pits and not released.pits,'capabilities distinguish unchanged build number from actual pit endpoints')
 -- hooks.register alone must not count as raceJoin support
 assert(not Api.capabilities({methods=info.released_2_0_1.methods,events=info.released_2_0_1.events}).phases)
 

@@ -1,6 +1,6 @@
 {
   "rp_native_dde69e32f198_holder": {
-    "information": {
+    "information": {"value":96,
       "authors": "Sillyw0rld",
       "name": "BJR:ME upgrades"
     },
@@ -19,7 +19,7 @@
     ]
   },
   "rp_body_dde69e32f198_street": {
-    "information": {
+    "information": {"value":2400,
       "authors": "Sillyw0rld",
       "name": "Street body: -4% weight"
     },
@@ -96,7 +96,7 @@
     ]
   },
   "rp_body_dde69e32f198_sport": {
-    "information": {
+    "information": {"value":3840,
       "authors": "Sillyw0rld",
       "name": "Sport body: -7% weight"
     },
@@ -173,7 +173,7 @@
     ]
   },
   "rp_body_dde69e32f198_race": {
-    "information": {
+    "information": {"value":7200,
       "authors": "Sillyw0rld",
       "name": "Race body: -15% weight"
     },

@@ -6,6 +6,35 @@ Versions: v2.<minor>.<patch>.<build> (build = number of commits).
 
 Each public release in a few lines. The details for every version follow below.
 
+### v2.39 beta: pit stops, a dark rubber line you can tune, tyre app and radar for everyone (2026-12-06)
+
+- **Pit stops in circuit races.** Races with pits use BeamJoy-Revived's own pit menu, HUD and
+  pit lane warnings. You can also try tyre stops (a fresh set of the tyres you have on) and
+  repair-only stops. Pit stops are new: please tell us how they work for you.
+- **The rubbered racing line is dark again** on BeamNG 0.40.6, where it had turned white or light
+  grey. It starts dark grey and gets almost black as more cars lap. It sits flat on the road and
+  no longer paints onto cars driving over it.
+- **Rubber line opacity:** admins can choose how strongly the line is drawn on each map, from full
+  to hidden. Grip doesn't change.
+- **Tyre app and radar on by default.** The first time you drive on a server, the proximity radar
+  switches on, and Kagoni's Tyre Simulation tyre app appears at the lower right (when KTS is
+  installed). Move them or switch them off and they stay your way.
+- **Track temperature reaches your tyres properly with KTS.** Before, the tyres also cooled towards
+  the track temperature instead of the air.
+- **Brakes cool properly again with KTS** on stock and street brakes. The brake duct settings only
+  show when race brakes are fitted.
+- **Fixes:** getting out and walking no longer tries to rate you like a car; part generation can no
+  longer get stuck after an interrupted run.
+- **Server owners:** tested on BeamNG.drive 0.40.6 with BeamJoy-Revived 2.2.0. After updating, your
+  server rebuilds its upgrade parts once, and players download those cars again the first time they
+  join. Server data is kept. Pit stops need a BeamJoy-Revived build with pit support; see
+  [docs/distribution/PITS.md](docs/distribution/PITS.md).
+
+Details: [2.37.0](#2370-beta--2026-11-18) · [2.37.1](#2371-beta--2026-11-28) ·
+[2.37.2](#2372-beta--2026-12-05) · [2.38.0](#2380-beta--2026-12-05) ·
+[2.39.0](#2390-beta--2026-12-05) · [2.39.1](#2391-beta--2026-12-05) ·
+[2.39.2](#2392-beta--2026-12-06)
+
 ### v2.36.1 hotfix: no more freezes in the Upgrades window (2026-10-31)
 
 - **No more freezes in Upgrades.** The game was working out PI estimates one by one while you
@@ -59,6 +88,90 @@ The previous public release: rubbered racing line, marbles, track temperature, t
 workshop and Forza-style classes.
 
 ## Version by version
+
+## 2.39.2 (beta) — 2026-12-06
+
+### Fixes
+
+- **Server owners:** the standalone server tool in the release download (bjrme-generator)
+  starts properly again. Since 2.37 it stopped at startup because it could not find the
+  part price table. Servers running the Python version were not affected. Found while
+  preparing this release; no public download had it.
+
+## 2.39.1 (beta) — 2026-12-05
+
+### Changes
+
+- **The proximity radar is now Motorsport's own, on for everyone.** It switches on once for every
+  player; anyone who turns it off in the Grid settings keeps it off. The game's own vehicle radar
+  app is no longer added to players' screens (2.39.0 was never released with it).
+
+## 2.39.0 (beta) — 2026-12-05
+
+### New
+
+- **Tyre app on by default.** The first time a player drives on the server, the Kagoni Tyre
+  Simulation tyre app is added to their screen at the lower right, beside the rev counter. It
+  happens once: anyone who moves or removes it keeps it their way, and apps a player already has
+  are left alone. The tyre app is only added when KTS is installed.
+
+## 2.38.0 (beta) — 2026-12-05
+
+### New
+
+- **Rubber line opacity slider** in the track settings (Rubber section). Admins choose how strongly
+  the rubbered line is drawn on the current map, from 100% (the full dark line, the default) down
+  to 0% (hidden). It changes the look for everyone on the map straight away; grip from rubber is
+  not affected.
+
+## 2.37.2 (beta) — 2026-12-05
+
+### Fixes
+
+- The rubbered racing line is dark again. On BeamNG 0.40.6 it showed up as a white or light grey
+  strip. It now starts dark grey and turns almost black as more cars lap over it.
+
+## 2.37.1 (beta) — 2026-11-28
+
+### Fixes
+
+- Track temperature now reaches the tyres properly with Kagoni Tyre Simulation (KTS). Before, the
+  temperature was passed in through the air-temperature value, so KTS also cooled the tyres towards
+  the track instead of the air. Motorsport now hands KTS the track temperature on its own while the
+  game runs, and the air stays as the game sets it. KTS's files are never changed; if the KTS
+  version is one this fix does not know, KTS simply runs as normal.
+- Rubbered-line grip goes through the same KTS link.
+
+## 2.37.0 (beta) — 2026-11-18
+
+### For players
+
+- Circuit races with pit stops keep BJR's own HUD, pit menu, stop progress and lane
+  warnings; class/PI labels also appear on the native HUD. Races without pits keep
+  the Motorsport HUD.
+- Pit laps and the following lap cannot set Motorsport best laps, theoretical sectors
+  or a qualifying grid. Race time and BJR's penalties are unchanged.
+- The rubbered line on the road is lighter and darkens gradually as it builds up. It
+  follows the road surface and slopes but no longer paints onto cars driving over it.
+- Stock and street brakes cool the way BeamNG intends again when KTS is installed. The brake duct
+  settings only show when race brakes are fitted, and a duct setting you saved yourself is kept.
+- Getting out of the car and walking no longer starts a car rating for the walking character.
+- Opening a race preset from the BeamJoy lobby works again.
+
+### For server owners
+
+- BJR owns pit-race start fuel and reset fuel. Motorsport no longer reapplies a grid
+  fuel target over it. Experimental tyre stops offer a fresh set of the fitted
+  compound only; repair-only stops preserve wear and heat where KTS provides its
+  exported state API.
+- Pit support follows API capabilities rather than a pinned build number, and works
+  with BeamJoy-Revived v2.1.1. No BJR, KTS or server data file is patched.
+  Multiplayer pit checks are still pending.
+- A leftover lock from an interrupted generator run can no longer block part
+  generation: the generator now holds a system lock that is released automatically
+  when the run ends, crashes or the machine reboots. A pre-existing `generation.lock`
+  directory is still reported for inspection rather than removed.
+
 
 ## 2.36.0 (beta) — 2026-10-28
 
@@ -131,7 +244,6 @@ workshop and Forza-style classes.
 ### Upgrade notes
 
 - Back up `engine-potential.json` with the other server data. Updates replace the example, not your settings. Old computed engine ratings are recalculated under the new policy. Class bands are unchanged.
-- Validation evidence, counts, build details and limits: [engine potential review](docs/reviews/ENGINE-POTENTIAL.md).
 
 ## v2.32.0 beta — the big update
 

@@ -16,3 +16,15 @@ calibration-statics/
 /build/
 *.spec
 /.venv-build/
+tools/ai-calibration/results/stage0/
+tools/ai-calibration/results/wo95-test-save/
+tools/ai-calibration/results/.wo95-test-*/
+# raw calibration telemetry lives outside git (ascension-test/*-results/);
+# only compacted per-run summary JSONs (<1MB) are committed under results/
+tools/ai-calibration/results/**/*_telem/
+tools/ai-calibration/results/**/*.png
+tools/ai-calibration/results/raw/
+*_telem/
+tools/ai-calibration/results/**/*.json
+!tools/ai-calibration/results/**/summary*.json
+!tools/ai-calibration/results/**/*-summary.json

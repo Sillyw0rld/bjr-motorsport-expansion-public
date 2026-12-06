@@ -1,0 +1,2 @@
+# verbatim captured game logs keep their trailing spaces
+tests/fixtures/** -whitespace

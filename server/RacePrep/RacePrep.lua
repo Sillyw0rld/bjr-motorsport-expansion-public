@@ -929,6 +929,9 @@ function RacePrepGetPresets(pid)
  local view=features.presets.view(allowedTo(pid,'rules'));view.sessions=features.presets.sessions()
  MP.TriggerClientEvent(pid,'RacePrepPresets',Util.JsonEncode(view))
 end
+-- Forward-declare this label builder because the preset-open callback below
+-- closes over it before its implementation appears later in the file.
+local presetLobbyLabel
 function RacePrepPresetAction(pid,wire)
  if not MP.GetPlayerName(pid) or type(wire)~='string' or #wire>20000 then return end
  local ok,p=pcall(Util.JsonDecode,wire);if not ok or type(p)~='table' then return end
@@ -960,7 +963,7 @@ MP.RegisterEvent('RacePrepPresetAction','RacePrepPresetAction')
 -- BJR's public race.open API exposes a 48-character lobby host label. Put the
 -- main admission limits there; the full rule list is also shown in BJR:ME's
 -- lobby Grid tab before Ready.
-local function presetLobbyLabel(selected)
+presetLobbyLabel=function(selected)
  local r=selected and selected.rules or {};local terms={}
  local classes={};for _,c in ipairs({'E','D','C','B','A','S','R','P','X'}) do if r.allowedClasses and r.allowedClasses[c]~=false then classes[#classes+1]=c end end
  if #classes>0 and #classes<9 then terms[#terms+1]=table.concat(classes) end

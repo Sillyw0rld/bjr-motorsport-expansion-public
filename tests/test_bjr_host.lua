@@ -38,8 +38,8 @@ H.racesLevel=nil;H.race('imola',3);assert(reads==2,'RacesChanged: read again')
 H.setLevel('mosport');assert(#H.races==0,'map change drops layouts')
 -- start report: every API feature BJR:ME uses, available or missing
 local A=dofile('server/RacePrep/BJRApi.lua')
-local rep=A.report({methods={'races.sessions','players.online','environment.set','results.setFields','pages.register','hooks.register','formats.register','race.open','race.endPhase','race.close','race.penalize'},
- events={'RacePositionsChanged','RacerReset','RaceControl','RaceFinished','RacePhaseFinished','RaceGridOpened','RaceGreenLight','RaceCountdown','RaceClosed','MapChanged','RacesChanged','PlayerLeft','EnvironmentChanged'}})
+local rep=A.report({methods={'tyres.register','races.sessions','players.online','environment.set','results.setFields','pages.register','hooks.register','formats.register','race.open','race.endPhase','race.close','race.penalize'},
+ events={'RacerPitEntry','RacerPitStop','RacerPitExit','RacerPitTow','RacerPitReturned','RacePositionsChanged','RacerReset','RaceControl','RaceFinished','RacePhaseFinished','RaceGridOpened','RaceGreenLight','RaceCountdown','RaceClosed','MapChanged','RacesChanged','PlayerLeft','EnvironmentChanged'}})
 assert(#rep.ok==#A.USES and #rep.missing==0,'all present on BJR 2.0')
 rep=A.report({methods={'races.sessions'},events={}})
 assert(#rep.ok==1 and #rep.missing==#A.USES-1 and rep.missing[1]:find('gridOrder',1,true),'missing ones named')

@@ -8,6 +8,9 @@ findings; nothing planned below has a fixed date.
 - **BJR event integration:** phase weekends share one lobby, with race-only
   results and BJR-owned timing/penalties. This needs a phase-enabled BJR build;
   released BJR 2.0.1 does not have phases.
+- **BJR pit integration:** native pit controls and fuel rules, fresh fitted-compound
+  tyre sets, repair-only KTS state preservation, and pit laps excluded from Motorsport
+  best laps. Requires a compatible development build; multiplayer checks pending.
 - **Competition:** verified/class Rivals, weekly targets, lap ghosts, awards,
   presets/spec cars, live race-gap estimates, shared tunes and fuel strategy.
 - **Progression:** licences, XP/levels, medals with provisional confirmation,
@@ -30,6 +33,14 @@ Implemented does not mean every feature is live-tested. See
 
 ## Planned
 
+- **Rate new cars while loading:** new or changed cars get their PI while the game loads, instead of
+  waiting for an idle staff player's game to rate them in the background.
+- **Upgrades for car mods:** other car mods (not Automation) get the same upgrade
+  path as BeamNG's own cars: their own factory parts plus generated Sport/Race
+  brakes, weight-reduction stages and tyre compounds, from an automatic in-game
+  check of each car. Their PI comes from the rating formula (shown as
+  estimated), and each generated part must pass automatic checks before it is
+  offered; cars with unusual layouts are skipped.
 - **More upgrades for BeamNG's own cars:** improve tyre PI and model coverage,
   then aero kits with suitable visible parts and engine stages. See
   [factory parts](docs/distribution/NATIVE-FACTORY-PARTS.md).
@@ -37,11 +48,14 @@ Implemented does not mean every feature is live-tested. See
   Automation car using its actual tyre type rather than an average.
 - **Same-PI track tests:** compare Automation and BeamNG cars at the same PI on
   real circuits.
-- **More native BJR HUD labels:** the existing public-API request for class/PI
-  labels in BJR's own HUD remains separate from BJR:ME's replacement HUD and
-  the result fields already supported. Lobby opening is implemented where the
-  phase API is available.
 - **First stable release:** after the beta has run on more servers.
+
+## Long-term ideas (not scheduled)
+
+- **AI drivers in multiplayer:** a few friends could race together with AI
+  cars filling the empty grid spots, starting on West Coast USA. This is only
+  an idea for now; we first need to find out whether BeamMP can run AI cars
+  well enough. Servers that don't use it would not change.
 
 ## Known limitations
 

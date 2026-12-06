@@ -14,6 +14,7 @@ import urllib.request
 import zipfile
 
 from net_tls import context
+from generation_lock import generation_busy
 
 PLACEHOLDER = 'OWNER/REPOSITORY'
 MANIFEST = 'bjrme-release.json'
@@ -166,7 +167,7 @@ def stage(root, result):
 def apply(root):
     """Called by the staged executable after the old server/launcher have stopped."""
     work = root / '.raceprep-update'
-    if (root / 'Resources/Server/RacePrep/updater/server-session.lock').exists() or (root / 'Resources/Server/RacePrep/updater/generation.lock').exists():
+    if (root / 'Resources/Server/RacePrep/updater/server-session.lock').exists() or generation_busy(root / 'Resources/Server/RacePrep/updater'):
         raise RuntimeError('Server/generator lock exists; stop the previous instance before applying updates')
     ready = json.loads((work / 'ready.json').read_text(encoding='utf8'))
     payload = work / 'payload'

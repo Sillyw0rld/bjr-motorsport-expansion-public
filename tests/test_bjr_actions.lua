@@ -57,6 +57,15 @@ assert(reapplied,'fuel re-applied after the grid teleport reset')
 host.session=function() return {state='RACE'} end
 before=#commands;m.onVehicleResetted(7);m.onUpdate(.5)
 for i=before+1,#commands do assert(not commands[i]:find('raceprepFuel.applyPercent',1,true),'no refill trick during the race') end
+-- A reset initially queued before pits became active must also yield to BJR.
+host.session=function() return {state='COUNTDOWN'} end
+m.onVehicleResetted(7)
+host.pitFuelManaged=function() return true end
+before=#commands;m.onUpdate(.5)
+for i=before+1,#commands do assert(not commands[i]:find('raceprepFuel.applyPercent',1,true),'queued fuel must yield to pit start-fuel rules') end
+before=#commands;m.onVehicleResetted(7);m.onUpdate(.5)
+for i=before+1,#commands do assert(not commands[i]:find('raceprepFuel.applyPercent',1,true),'pit reset fuel remains BJR-owned') end
+host.pitFuelManaged=nil
 host.session=hostSession
 -- Engine package goes through the real action and fresh capture/rebuild path.
 assert(not m.dispatch{action='enginePackage',payload={number=4}})

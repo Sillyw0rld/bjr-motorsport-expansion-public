@@ -13,6 +13,7 @@ jsonReadFile=function(path)
 end
 readFile=function() return '{}' end;jsonDecode=function() return {models={}} end
 serialize=function() return '{}' end
+log=function() end
 local vehMock={queueLuaCommand=function() end}
 getObjectByID=function() return vehMock end
 local R=dofile('client/lua/ge/extensions/raceprepRatings.lua')
@@ -110,8 +111,5 @@ got=R.getStats(7)
 assert(got and math.abs(got.zeroTo60-want15.zeroTo60)<1e-9)
 
 print('PASS: rated PI replies never seed the live performance cache; both callback orders and stale replies handled')
--- Preview compiles are not part of the interactive path. Per-part ratings
--- are loaded from the shared store; until that cache is present, the UI has no
--- entry point that can request a shadow JBeam compilation.
-assert(R.previewRating==nil and R.clearPreviews==nil,'interactive preview compiler removed')
-print('PASS: no interactive preview compiler or gate activation; actual rating/stat caches remain isolated')
+assert(R.previewRating==nil and R.previewGate==nil,'workshop UI must not expose compile-based draft ratings or a gate that enables them')
+print('PASS: canonical live evaluator, cache isolation, and no interactive draft compile API')

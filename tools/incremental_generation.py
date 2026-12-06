@@ -12,6 +12,7 @@ import zipfile
 import donor_registry
 import fleet
 import server_car_catalogue
+from generation_lock import generation_lock
 from parts_updater import CATALOGUES, ZIP_NAME, write_zip
 
 from runtime_paths import ROOT
@@ -200,13 +201,7 @@ def update(beammp, verbose=False, donors=None, check=False, server_session=False
         raise RuntimeError('A release update is pending/running; stop BeamMP and use start-bjrme-server before generating')
     if (state_dir / 'server-session.lock').exists() and not server_session:
         raise RuntimeError('Server launcher is active; defer generation until it stops')
-    # Directory lock is atomic on Windows/Linux; no unsafe stale-lock takeover.
-    lock = state_dir / 'generation.lock'
-    try:
-        lock.mkdir()
-    except FileExistsError:
-        raise RuntimeError(f'Another generator is running, or a previous run was interrupted. Check processes before removing {lock}')
-    try:
+    with generation_lock(state_dir):
         plan = inspect(beammp, donors)
         if not check:
             try:
@@ -269,5 +264,3 @@ def update(beammp, verbose=False, donors=None, check=False, server_session=False
             os.replace(state_tmp, state_dir / 'generation-state.json')
             print(f'[BJR:ME] Validated {count} parts; client ZIP updated before server startup', flush=True)
             return {**result, 'status': 'updated', 'parts': count}
-    finally:
-        lock.rmdir()

@@ -67,6 +67,13 @@ const RacePrepWorkshop = (() => {
   return {shop,tune,get};
 })();
 
+// Motorsport: Ascension ships this file without BeamJoy's client mod. Under
+// BJR the real 'beamjoy' module registers first; in career a same-named empty
+// module satisfies the dependency (the template only uses md-select/md-option,
+// which live in the game's ngMaterial, plus this module's own components).
+let ascensionShim = false;
+try { angular.module('beamjoy'); } catch (e) { ascensionShim = true; angular.module('beamjoy', []); }
+
 const mod = angular.module('raceprepBJR', ['beamjoy']);
 // BeamNG's Angular 1.5 treats range inputs as text. Keep Race Prep slider
 // models numeric before ng-change/validation and Lua serialization run.
@@ -200,11 +207,33 @@ mod.component('bjRacePrep', {
   controller: function ($rootScope, raceprepRaceRules, raceprepBadges, $interval) {
     const vm = this;
     vm.state = {}; vm.driving={};vm.hudVisible=true;vm.towerVisible=true;vm.leaderGap=false;vm.hiddenSession=null; vm.open = false; vm.tab = 'setup'; vm.group = 'engine'; vm.setupSection = 'tyres';
+    // Package identity. Multiplayer keeps the Motorsport Expansion brand; a
+    // different package (Ascension career) supplies its own through
+    // state.brand or window.raceprepBranding and overrides --me-* tokens on
+    // the window root.
+    vm.brand={name:'Motorsport Expansion',title:'BeamJoy-Revived: Motorsport Expansion',logo:false};
+    let lastBrand,brandRoot;
+    const applyBrand=(brand)=>{
+      if(!brand||typeof brand!=='object')return;
+      const sig=JSON.stringify(brand);if(sig!==lastBrand){lastBrand=sig;vm.brand={...vm.brand,...brand};}
+      // BJR recreates the window root; re-apply tokens whenever it changed.
+      const root=document.getElementById('raceprep-bjr-root');
+      if(root&&brand.vars&&root!==brandRoot){brandRoot=root;for(const k in brand.vars)if(/^--me-/.test(k))root.style.setProperty(k,brand.vars[k]);}
+    };
     // Motorsport settings is the last tab: everyone can read it, editing follows
     // the server's permissions (greyed out without them).
     vm.tabGroups = [{label:'Race',tabs:['grid','results','challenges','sessions']},{label:'My car',tabs:['upgrades','setup']},{label:'Server',tabs:['drivers','crews','seasons','championship']}];
     vm.tabs = [...vm.tabGroups.flatMap(g=>g.tabs),'settings'];
-    vm.tabNames={challenges:'Challenges',sessions:'Race weekend',settings:'Motorsport settings'};
+    vm.tabNames={challenges:'Challenges',sessions:'Race weekend',settings:'Motorsport settings',mycars:'My cars',calendar:'Calendar',standings:'Standings',licences:'Licences',travel:'Travel',timetrials:'Time trials',garage:'Garage'};
+    vm.isCareerPane=()=>['mycars','calendar','standings','challenges','licences','travel','timetrials','garage'].includes(vm.tab);
+    // Ascension "Your car": the header and the Career-tab panel bind the
+    // selected garage car (state.myCar.selected), not necessarily the spawned
+    // car. Under BJR none of this exists — the header keeps state.car.
+    vm.headCar=()=>vm.state?.frontend==='ascension'?(vm.state?.myCar?.selected||vm.state?.car||{}):(vm.state?.car||{});
+    vm.headCarLabel=()=>{const c=vm.headCar();return c.name||vm.title(c.model)||'Your car';};
+    vm.headOnFoot=()=>vm.state?.frontend==='ascension'?false:!vm.state?.car;
+    vm.selectCar=invId=>{if(invId!=null&&typeof bngApi!=='undefined')bngApi.engineLua(`extensions.ascension.myCar("select",${JSON.stringify(invId)})`);};
+    vm.serviceLabel=id=>({oil:'Oil',coolant:'Coolant',drivetrain:'Drivetrain',overhaul:'Engine overhaul'})[id]||id;
     // career wording follows the garage computer: Upgrade (singular) and the
     // stock Tuning screen, never BJR's "Upgrades"/"Setup" racing terms.
     vm.tabTitle=tab=>vm.state&&vm.state.frontend==='ascension'
@@ -276,12 +305,17 @@ mod.component('bjRacePrep', {
     // race HUD is hidden (CSS only, the player's BJR settings are untouched)
     vm.radarEnabled=false;vm.radar=null;vm.radarPosition='centre';vm.radarOpacity=75;vm.tyreStrategy=[];
     let radarAt=0,radarNearbyAt=0,tyresAt=0,lastStreamAt=0,radarSubscribed=false;
-    try{
-      vm.radarEnabled=localStorage.getItem('raceprep.radar')==='true';
-      const display=JSON.parse(localStorage.getItem('raceprep.radarDisplay')||'null');
+    // Proximity radar: switched on once for everyone (owner 2026-12-05), then
+    // each player's own choice. The window used to save "off" on first open, so
+    // a plain default change would miss everyone who has opened it before.
+    vm.loadRadarPrefs=storage=>{
+      if(storage.getItem('raceprep.radarDefaultOn')!=='1'){storage.setItem('raceprep.radar','true');storage.setItem('raceprep.radarDefaultOn','1');}
+      vm.radarEnabled=storage.getItem('raceprep.radar')==='true';
+      const display=JSON.parse(storage.getItem('raceprep.radarDisplay')||'null');
       if(['left','centre','right'].includes(display?.position))vm.radarPosition=display.position;
       if(Number.isFinite(display?.opacity))vm.radarOpacity=Math.max(30,Math.min(100,display.opacity));
-    }catch(_){}
+    };
+    try{vm.loadRadarPrefs(localStorage);}catch(_){}
     vm.radarDisplaySetting=()=>{
       if(!['left','centre','right'].includes(vm.radarPosition))vm.radarPosition='centre';
       const opacity=Number(vm.radarOpacity);vm.radarOpacity=Number.isFinite(opacity)?Math.max(30,Math.min(100,opacity)):75;
@@ -361,8 +395,10 @@ mod.component('bjRacePrep', {
       vm.send('rivalsStart',{challenge:g.id,practice:!t,runID:t?.runID,competitor:t?.competitor,model:t?.model});
     };
     vm.hud=null;
-    vm.raceHudShown=()=>!vm.open && !!vm.driving.active && !!vm.hud?.active && !!vm.hud.self;
-    vm.sessionHudShown=()=>!vm.open && !!vm.driving.active && !!vm.driving.practice && !vm.raceHudShown() && vm.hiddenSession!==vm.driving.practice.id;
+    // BJR's pit HUD owns the actions, service progress, lane closure and stop count.
+    // Keep it intact for pit races; ordinary races keep the Motorsport HUD.
+    vm.raceHudShown=()=>!vm.open && !!vm.driving.active && !!vm.hud?.active && !!vm.hud.self && !vm.hud.pits;
+    vm.sessionHudShown=()=>!vm.open && !!vm.driving.active && !!vm.driving.practice && !vm.hud?.active && vm.hiddenSession!==vm.driving.practice.id;
     vm.syncNativeHUD=()=>document.body.classList.toggle('raceprep-native-hud-replaced',vm.raceHudShown() && (vm.hudVisible || vm.towerVisible));
     const offHud=$rootScope.$on('BJRaceHud',(_,data)=>$rootScope.$evalAsync(()=>{vm.hud=data&&data.active?data:null;vm.syncNativeHUD();}));
     vm.isNum=Number.isFinite;
@@ -439,7 +475,11 @@ mod.component('bjRacePrep', {
       // career "Tuning" is a launch button, not a pane: it opens stock's own
       // career.computer.tuning screen and the workshop closes behind it.
       if(tab==='setup'&&vm.state&&vm.state.frontend==='ascension'){vm.blur(event);vm.send('openTuning',{});return;}
-      vm.tab = tab; vm.blur(event); vm.send('tab',{name:tab});if(['results','challenges','settings'].includes(tab))vm.loadHistory();if(tab==='challenges')vm.loadChallenges();
+      vm.tab = tab; vm.blur(event); vm.send('tab',{name:tab});
+      // history/challenges are server-fed; under Ascension 'challenges' is a
+      // local career pane and none of these tabs exist anyway
+      if(!vm.state||vm.state.frontend!=='ascension'){if(['results','challenges','settings'].includes(tab))vm.loadHistory();if(tab==='challenges')vm.loadChallenges();}
+      if(vm.state&&vm.state.frontend==='ascension'&&window.ascensionPanes)window.ascensionPanes.render(vm.tab,vm.state);
     };
     vm.selfReady = () => !!(vm.state.grid?.rows || []).find(r=>r.isSelf)?.ready;
     vm.tankName = t => ({mainTank:'Fuel tank',mainBattery:'Battery',n2oTank:'Nitrous bottle'})[t.name] || vm.title(t.name);
@@ -573,9 +613,8 @@ mod.component('bjRacePrep', {
     vm.native=(v,n)=>Number.isFinite(v.minDis)&&Number.isFinite(v.maxDis)&&v.maxDis!==v.minDis?v.min+(n-v.minDis)*(v.max-v.min)/(v.maxDis-v.minDis):n;
     vm.buildPayload=()=>{const parts=[],tyres=[];list(vm.state.parts).forEach((row,i)=>{if(vm.partChanged(i))parts.push({index:i+1,path:vm.rowKey(row),name:vm.partChoices[vm.rowKey(row)]});});for(const t of list(vm.state.tyreControls))if(vm.tyreChanged(t))tyres.push({axle:t.axle,compound:vm.tyres[t.axle].compound,offset:Number(vm.tyres[t.axle].offset)});return {parts,tyres,body:vm.bodyDraft};};
     vm.piPreview=false;try{vm.piPreview=localStorage.getItem('raceprep.piPreview')==='true';}catch(_){}
-    vm.piPreviewSetting=()=>{try{localStorage.setItem('raceprep.piPreview',String(vm.piPreview));}catch(_){}vm.send('piPreview',{enabled:vm.piPreview});};
-    // Option PI is read from the stored delta table; changing shop categories
-    // must not schedule a JBeam compile.
+    vm.piPreviewSetting=()=>{try{localStorage.setItem('raceprep.piPreview',String(vm.piPreview));}catch(_){}};
+    // Rating estimates are unavailable until a loading-phase producer exists.
     vm.previewOptions=()=>{};
     const offBuildDraft=$rootScope.$on('RacePrepBJRBuildDraft',(_,p)=>$rootScope.$evalAsync(()=>{vm.discardUpgrades();for(const c of p.parts||[])vm.partChoices[c.path]=c.name;vm.bodyDraft=p.body;for(const t of p.tyres||[])vm.tyres[t.axle]={compound:t.compound,offset:t.offset};vm.markDraft();}));
     vm.markDraft=()=>{
@@ -774,13 +813,13 @@ mod.component('bjRacePrep', {
       return shopTypes;
     };
     vm.shopType=()=>{const types=vm.shopTypes();return types.find(t=>t.id===vm.shopSelection[vm.group])||types[0];};
-    vm.selectShopType=t=>{vm.shopSelection[vm.group]=t.id;vm.previewOptions();};
+    vm.selectShopType=t=>{vm.shopSelection[vm.group]=t.id;};
     let optionsType,optionList=[];
     vm.shopOptions=()=>{
       const t=vm.shopType();if(t===optionsType)return optionList;optionsType=t;
       if(!t)return optionList=[];
       // unsafe: why it cannot be fitted (part limits, or a race rule: ruleBlock / blocked)
-      if(t.kind==='part')optionList=list(t.row.options).map(o=>({id:o.name,value:o.name,title:o.title,tooltip:o.tooltip,unsafe:o.unsafe||o.ruleBlock}));
+      if(t.kind==='part')optionList=list(t.row.options).filter(o=>!o.careerHidden).map(o=>({id:o.name,value:o.name,title:o.title,tooltip:o.tooltip,unsafe:o.unsafe||o.ruleBlock,price:o.price,owned:o.owned}));
       else if(t.kind==='packages')optionList=list(vm.state.enginePackages).map(o=>({id:String(o.number),value:o.number,title:o.title,fitted:o.fitted,immediate:true,unsafe:o.blocked}));
       else if(t.kind==='body')optionList=list(vm.state.bodyStages).map(o=>({id:o.key,value:o.key,title:o.label+(o.percent?' · −'+o.percent+' %'+(o.kg?' (−'+o.kg+' kg)':''):'')+(o.bonus?' · +'+o.bonus+' % PI bonus':''),fitted:o.fitted,unsafe:o.blocked}));
       else if(t.kind==='compound')optionList=list(t.tyre.compounds).map(o=>({id:o.value,value:o.value,title:o.label,unsafe:o.blocked||(o.allowed===false?'Banned by this race':undefined)}));
@@ -870,7 +909,7 @@ mod.component('bjRacePrep', {
     vm.selectedPresetRules=()=>vm.rulesSummary(vm.racePreset()?.patch);
     vm.enforcedRules=()=>vm.rulesSummary(vm.state?.rules);
     vm.startBlocked=()=>!(vm.state.races||[]).length?'This map has no BJR race layouts.':!vm.raceStart.raceID?'Choose a layout first.':!vm.racePreset()?'Choose a preset first.':!(vm.raceStart.laps>=1)?'Set the number of laps.':'';
-    vm.sessionLabel=()=>vm.state.frontend==='ascension'?'Workshop · '+(vm.state.career?.place||'garage'):(vm.state.session?.state || (vm.weekendRunning()?vm.state.weekend.label+' · '+vm.state.weekend.raceName:'Free roam'));
+    vm.sessionLabel=()=>vm.state.frontend==='ascension'?(vm.isCareerPane()?'Ascension · '+vm.tabTitle(vm.tab):'Workshop · '+(vm.state.career?.place||'garage')):(vm.state.session?.state || (vm.weekendRunning()?vm.state.weekend.label+' · '+vm.state.weekend.raceName:'Free roam'));
     vm.pickRacePreset=p=>{vm.raceStart.preset=p.id;vm.raceStart.laps=p.defaultLaps;vm.send('classPreset',{id:p.id});};
     vm.racePreset=()=>vm.eventPresets.find(p=>p.id===vm.raceStart.preset);
     vm.openPresetRace=()=>vm.send('eventPresets',{action:'open',...angular.copy(vm.raceStart),preset:vm.raceStart.preset});
@@ -891,7 +930,7 @@ mod.component('bjRacePrep', {
     };
     vm.saveRules = () => {if(vm.presetEditing){vm.savePreset();return;}const rules=angular.copy(vm.ruleDraft);for(const key of ['piMin','piMax']) if(rules[key]==null) rules[key]=false;vm.send('rules',{scope:vm.scope,rules});};
     vm.saveTrack = () => vm.send('track',vm.trackDraft);
-    const trackFields={rubber:['lapsToFull','dryBonus','wetPenalty','marbleSize','marbleSizeFar'],wind:['speedKmh','direction','gustKmh','gustPeriod'],weather:['cloudCover','fogDensity','rainDrops','tempNoon','tempDusk','tempMidnight','tempDawn']};
+    const trackFields={rubber:['lapsToFull','dryBonus','wetPenalty','marbleSize','marbleSizeFar','opacity'],wind:['speedKmh','direction','gustKmh','gustPeriod'],weather:['cloudCover','fogDensity','rainDrops','tempNoon','tempDusk','tempMidnight','tempDawn']};
     // live wind: compass sector of a bearing (clockwise from north)
     vm.compass=b=>Number.isFinite(b)?['N','NE','E','SE','S','SW','W','NW'][Math.round(b/45)%8]:'—';
     // air temperature presets: noon, dusk, midnight, dawn (°C)
@@ -939,6 +978,25 @@ mod.component('bjRacePrep', {
       $rootScope.$evalAsync(()=>{
         if(state.serverBridgeReady&&!noticesRequested){noticesRequested=true;vm.send('rivalNotice',{action:'join'});}else if(state.serverBridgeReady===false)noticesRequested=false;
         if(vm.state.car?.id!==state.car?.id){vm.tyreStrategy=[];vm.radar=null;}vm.state=state;raceprepBadges.map=state.vehicleBadges||{};
+        applyBrand(state.brand||window.raceprepBranding);
+        // Motorsport: Ascension career window: "My car" tabs only while a
+        // garage/shop shopping session is live; the Career panes
+        // (Calendar/Standings/Challenges/Licences/Travel) render into
+        // #asc-pane and are available everywhere
+        if(state.frontend==='ascension'){
+          const groups=[];
+          if(state.career&&state.career.workshop)groups.push({label:'My car',tabs:['upgrades','setup']});
+          groups.push({label:'Career',tabs:['calendar','mycars','standings','challenges','licences','travel','timetrials']});
+          // the Garage tab (repairs + services) exists only at the repair shop
+          if(state.career&&state.career.repairShop)groups.push({label:'Shop',tabs:['garage']});
+          if(!angular.equals(vm.tabGroups,groups)){
+            vm.tabGroups=groups;vm.tabs=[...vm.tabGroups.flatMap(g=>g.tabs)];
+          }
+          if(!vm.tabs.includes(vm.tab))vm.tab=groups[0].tabs[0];
+          // the career session ended under the window (tether, menu): close it
+          if(vm.open && state.visible===false)vm.open=false;
+          if(vm.open && window.ascensionPanes)window.ascensionPanes.render(vm.tab,state);
+        }
         // BJR's menu rail (Motorsport page) asked to open a section
         if(state.openRequest && state.openRequest!==lastOpen){
           lastOpen=state.openRequest;vm.open=true;vm.full=!!state.openFull;vm.tab=state.tab||vm.tab;
@@ -978,8 +1036,6 @@ mod.component('bjRacePrep', {
         // Only arrival/leave events own these caches; a transient bridge timeout
         // must not erase data that the server will correctly deduplicate.
         if(state.serverBridgeReady===false){vm.cardOpen=false;}
-        // PI estimates are opt-in. A passing formula gate must never start a
-        // set of per-option shadow compiles as a side effect of opening the UI.
         const msData=JSON.stringify(state.motorsport?.settings||null);
         if(msData!==lastMotorsport){lastMotorsport=msData;vm.msDraft=angular.copy(state.motorsport?.settings||null);vm.pointsText=(vm.msDraft?.seasons?.points||[25,18,15,12,10,8,6,4,2,1]).join(',');
           const w=state.motorsport?.settings?.weekend||{};
@@ -993,7 +1049,7 @@ mod.component('bjRacePrep', {
     // capture phase beats the stock parts screen's own ESC-to-close handling.
     const onEsc=e=>{if(e.key==='Escape'&&vm.open&&vm.state&&vm.state.frontend==='ascension'){e.stopImmediatePropagation();e.preventDefault();$rootScope.$evalAsync(()=>{vm.send('show',{value:false});vm.open=false;});}};
     document.addEventListener('keydown',onEsc,true);
-    vm.$onInit=()=>{vm.send('piPreview',{enabled:vm.piPreview});vm.send('progressCache');vm.send('refresh');openRaceRules();if(typeof StreamsManager!=='undefined')StreamsManager.add(tyreStreams);vm.radarSetting();vm.ghostSetting();}; vm.$onDestroy=()=>{offStreams();$interval.cancel(expireStreams);if(typeof StreamsManager!=='undefined'){StreamsManager.remove(tyreStreams);if(radarSubscribed)StreamsManager.remove(['vehicleRadar']);}off();offRivalNotice();offReward();$interval.cancel(rewardTimer);offProgress();offPresets();offChallenges();offAutoRatings();offBuildDraft();offCard();offLeague();offHistory();offDriving();offHud();offOpenRules();document.removeEventListener('keydown',onEsc,true);document.body.classList.remove('raceprep-native-hud-replaced');};
+    vm.$onInit=()=>{vm.send('progressCache');vm.send('refresh');openRaceRules();if(typeof StreamsManager!=='undefined')StreamsManager.add(tyreStreams);vm.radarSetting();vm.ghostSetting();}; vm.$onDestroy=()=>{offStreams();$interval.cancel(expireStreams);if(typeof StreamsManager!=='undefined'){StreamsManager.remove(tyreStreams);if(radarSubscribed)StreamsManager.remove(['vehicleRadar']);}off();offRivalNotice();offReward();$interval.cancel(rewardTimer);offProgress();offPresets();offChallenges();offAutoRatings();offBuildDraft();offCard();offLeague();offHistory();offDriving();offHud();offOpenRules();document.removeEventListener('keydown',onEsc,true);document.body.classList.remove('raceprep-native-hud-replaced');};
   }
 });
 
@@ -1179,6 +1235,15 @@ mod.run(['$compile','$rootScope',function($compile,$rootScope){
   // its own initial root-clear cannot remove the add-on, and remount safely.
   let current,scope;
   const mount=()=>{
+    if(ascensionShim){
+      // career: no beamjoy host exists. Mount once the Lua workshop broker
+      // opens the window (window.__ascensionWorkshopMount), onto body.
+      if(current && !current.isConnected && scope){scope.$destroy();scope=null;current=null;}
+      if(current && current.isConnected)return;
+      if(!window.__ascensionWorkshopMount)return;
+      scope=$rootScope.$new();current=document.createElement('bj-race-prep');current.id='raceprep-bjr-root';document.body.appendChild(current);$compile(current)(scope);
+      return;
+    }
     if(current && !current.isConnected && scope){scope.$destroy();scope=null;current=null;}
     const host=document.querySelector('beamjoy');
     if(!host || !host.querySelector('bj-main')) return;

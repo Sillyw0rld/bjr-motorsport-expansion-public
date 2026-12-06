@@ -1,44 +1,44 @@
-# v2.35.0 beta: engines, turbo sound and a cleaner window
+# v2.39.2 beta: pit stops, a dark rubber line you can tune, tyre app and radar for everyone
 
-This update follows the big 2.32 release. Engines now have a realistic power limit, and you can fit
-twin-charged and sequential twin-turbo setups and hear them. The Motorsport Expansion window is
-cleaner and easier to use. If you're coming from **2.16**, everything from the big update is
-included too: see [What's new since 2.16.1](../../CHANGELOG.md#whats-new-since-2161-public-beta).
+The first big update since 2.36.1. Circuit races can now have pit stops, the rubbered racing line
+is dark again on BeamNG 0.40.6, and the tyre app and proximity radar are on for everyone. If you're
+coming from **2.16**, everything from the big update is included too: see
+[What's new since 2.16.1](../../CHANGELOG.md#whats-new-since-2161-public-beta).
 
 ## What's new
 
-- **Engines have a limit.** Every engine has a power potential, from its layout (four-cylinder,
-  V8, V12 and so on) and its size. Upgrades fill the room left between the car's stock power and
-  that potential: Stage 1 a little, Stage 3 most of it. An engine that's already near its limit
-  only gets a small tune-up (+3 to +5 %). Fitting a turbo or supercharger, or a bigger
-  displacement, raises the limit. Swapping in a different engine is the way to go much faster.
-  Small engines with eight or more cylinders rev higher, so they keep more of their potential.
-- **New induction choices:** twin-charged (a supercharger for low-down response, then a turbo
-  takes over) and sequential twin turbos (a small turbo early, a big one in the mid range).
-- **Turbo and supercharger sound** for the induction you fit to a car that didn't have it: turbo
-  spool and hiss, blow-off when you lift (a flutter on Sport parts), supercharger whine. Cars
-  with a factory turbo keep their own sound.
-- **Boost gauge:** the HUD and BeamNG's boost app now show the boost of the turbo or supercharger
-  you fitted.
-- **Factory boost target:** the Race boost upgrade on a factory-turbo Automation engine lets you
-  turn its boost up or down in Setup (it never changes PI).
-- **Cleaner window:** a gear icon at the top holds your own settings (HUDs, radar, pop-ups). Start
-  a race shows staff picks as cards and tells you why the lobby can't open yet. The driver card
-  sits beside the page instead of covering it. Drivers, Crews, Seasons and Challenges are tidier.
-- **Fixes:** heavy lag with the window open when the server had no rivals or challenges yet;
-  Challenges said "End the current practice activity first" in free roam.
+- **Pit stops in circuit races.** Races with a pit lane use BeamJoy-Revived's own pit menu, HUD
+  and pit lane warnings. You can also try tyre stops (a fresh set of the tyres you have on) and
+  repair-only stops. Pit laps don't count for best laps or the qualifying grid. Pit stops are new,
+  so please tell us on Discord how they work for you. Setup and limits: [pit guide](PITS.md).
+- **The rubbered racing line is dark again.** On BeamNG 0.40.6 it had turned into a white or light
+  grey strip. It now starts dark grey and gets almost black as more cars lap. It sits flat on the
+  road and no longer paints onto cars driving over it.
+- **Rubber line opacity.** Admins can choose how strongly the line is drawn on each map, from full
+  to hidden (Track settings → Rubber). Grip doesn't change.
+- **Tyre app and radar on by default.** The first time you drive on a server, the proximity radar
+  switches on, and Kagoni's Tyre Simulation tyre app appears at the lower right beside the rev
+  counter (when KTS is installed). Move them or switch them off and they stay your way.
+
+## What's fixed
+
+- **Track temperature reaches your tyres properly with KTS.** Before, the tyres also cooled down
+  towards the track temperature instead of the air.
+- **Brakes cool properly again with KTS** on stock and street brakes. The brake duct settings only
+  show when race brakes are fitted, and a duct setting you saved yourself is kept.
+- **Getting out and walking** no longer tries to rate you like a car.
+- **Race presets** open from the BeamJoy lobby again.
+- **Part generation can't get stuck** after an interrupted run.
 
 ## For server owners
 
-- **Upgrade from 2.32:** stop the server, back up `Resources/Server/RacePrep/`, unzip the new
-  download over your server folder and start it with the start script. Players download the new
-  version when they join. Car ratings with engine upgrades are worked out again under the new
-  limits on the first start; class bands don't change.
-- **Engine limits are adjustable.** Copy `engine-potential.example.json` to
-  `engine-potential.json` next to `RacePrep.lua` and change the power ceilings or how much each
-  stage adds. Restart the server after editing. If the file has a mistake, the server says so in
-  the console and uses the defaults.
-- **Manage crews** has one Save button for a crew's name, tag and colour.
+- **Upgrade from 2.32 or 2.36:** stop the server, back up `Resources/Server/RacePrep/`, unzip the
+  new download over your server folder and start it with the start script. Your server rebuilds its
+  upgrade parts once, and players download those cars again the first time they join. Server data
+  (ratings, drivers, crews, seasons, rules) is kept.
+- Tested on BeamNG.drive 0.40.6 with BeamJoy-Revived 2.2.0.
+- **Pit stops** need a BeamJoy-Revived build with pit support. Races without a pit lane work as
+  before. The [pit guide](PITS.md) explains the setup in BJR's race editor.
 - Coming from **2.16**? Follow the steps below instead.
 
 ## Upgrading from 2.16 — beta
@@ -81,8 +81,9 @@ included too: see [What's new since 2.16.1](../../CHANGELOG.md#whats-new-since-2
 - Recent progression, rewards, inbox and phase behavior has automated checks and
   browser previews, but still needs real multiplayer race-night validation.
   See [current status](../STATUS.md) for the distinction from earlier live-tested features.
-- BeamJoy-Revived's pit system is still in development and is not part of BJR:ME
-  yet: no pit servicing in races or weekends. Fuel strategy only estimates laps.
+- Pit stops are new and only work with a BeamJoy-Revived build that has pit support.
+  Real multiplayer pit service (tyre stops, repair-only stops, penalties, tow) still
+  needs more race nights; see the [pit guide](PITS.md).
 - On released BJR 2.0.1, penalties are added to BJR:ME's results only (BJR's own
   standings show times without them), entry minimums are checked at Ready, and
   three awards (Most places gained, Comeback, Cleanest driver) are not given.
@@ -93,11 +94,11 @@ included too: see [What's new since 2.16.1](../../CHANGELOG.md#whats-new-since-2
 - Network interruptions can invalidate a lap or suppress a pop-up. Reward totals
   remain saved when a race card is missed. Restore write access before restarting
   after a storage error; not every older data file has the newer corruption safeguards.
-- Turbo and supercharger sounds for fitted induction are new in this release and have only
-  been checked on one computer. Whether other players hear your turbo depends on BeamMP running
+- Turbo and supercharger sounds for fitted induction (new in 2.35) have only been checked on
+  one computer. Whether other players hear your turbo depends on BeamMP running
   the vehicle sound on their side; report it on Discord if they don't.
 - Native tyre PI still needs refinement. Performance figures are estimates, not
-  measured lap guarantees. Fuel strategy does not add pit servicing.
+  measured lap guarantees.
 
 ## Full changelog — beta
 

@@ -413,7 +413,11 @@ function M.performance(st,constants,drive)
             return s
         end
         return {zeroTo60=time(0,60*MPH),sixtyTo100=time(60*MPH,100*MPH),brake60=stop(60*MPH),brake120=stop(120*MPH),
-            lat60=interp(cur.lat,60*MPH)/G,lat120=interp(cur.lat,120*MPH)/G,topSpeed=cur.top}
+            lat60=interp(cur.lat,60*MPH)/G,lat120=interp(cur.lat,120*MPH)/G,topSpeed=cur.top,
+            -- sampled {v m/s, a m/s^2} curve (10 km/h points, clipped to
+            -- >=0 past top speed): carEnv forwards it to the venue
+            -- planner's forward acceleration-feasibility pass (Stage 2c).
+            acc=cur.acc}
     end)
     if ok then return result end
     return nil,tostring(result)

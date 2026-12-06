@@ -56,6 +56,44 @@ class Release(unittest.TestCase):
                     native_catalog = client.read('lua/ge/extensions/raceprep/native-parts.json').decode('utf8')
                     self.assertNotIn('"/', native_catalog.replace('"/lua', ''))
 
+    def test_dev_telemetry_never_ships(self):
+        # raceprepTelem.lua is the calibration recorder — dev builds carry it
+        # via build.py --dev but it must be absent from every release package.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            native = tmp / 'native'
+            native.mkdir()
+            (native / 'bjrme-generator').write_bytes(b'packaging-mode-fixture')
+            target = tmp / 'release.zip'
+            with contextlib.redirect_stdout(io.StringIO()):
+                build_release.build(target, generator_dir=native)
+            with zipfile.ZipFile(target) as z:
+                self.assertNotIn(
+                    'Resources/Client/BJR_RacePrep.zip',
+                    [n for n in z.namelist() if 'raceprepTelem' in n])
+                with zipfile.ZipFile(io.BytesIO(z.read('Resources/Client/BJR_RacePrep.zip'))) as client:
+                    self.assertFalse(any('raceprepTelem' in n for n in client.namelist()),
+                                     'dev recorder must not ship in the client mod')
+        # the career foundation build excludes it by default, keeps it with dev=True
+        # (importlib by path: tests/test_bjr_build.py owns the 'build' module name)
+        # (the public repository has no career/ folder: that half is skipped there)
+        if not (ROOT / 'career' / 'build.py').exists():
+            return
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('career_build', ROOT / 'career' / 'build.py')
+        career_build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(career_build)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            with contextlib.redirect_stdout(io.StringIO()):
+                out = career_build.build(tmp / 'career.zip')
+            self.assertNotIn('lua/vehicle/extensions/raceprepTelem.lua',
+                             zipfile.ZipFile(out).namelist())
+            with contextlib.redirect_stdout(io.StringIO()):
+                out = career_build.build(tmp / 'career-dev.zip', dev=True)
+            self.assertIn('lua/vehicle/extensions/raceprepTelem.lua',
+                          zipfile.ZipFile(out).namelist())
+
     def test_play_and_custom_editions(self):
         # owner 2026-10-21: play = with the bundled donors, custom = without; both
         # carry the conversion tool and the same expansion
