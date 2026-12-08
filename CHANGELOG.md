@@ -6,11 +6,15 @@ Versions: v2.<minor>.<patch>.<build> (build = number of commits).
 
 Each public release in a few lines. The details for every version follow below.
 
-### v2.39 beta: pit stops, a dark rubber line you can tune, tyre app and radar for everyone (2026-12-06)
+### v2.39 beta: BeamJoy-Revived pit stop support, a dark rubber line you can tune, tyre app and radar for everyone (2026-12-06)
 
-- **Pit stops in circuit races.** Races with pits use BeamJoy-Revived's own pit menu, HUD and
-  pit lane warnings. You can also try tyre stops (a fresh set of the tyres you have on) and
-  repair-only stops. Pit stops are new: please tell us how they work for you.
+- **Works with BeamJoy-Revived's pit stops.** Pit stops come from BeamJoy-Revived, not from this
+  mod: you need a BeamJoy-Revived version that has them, and you set up the pit lane in its race
+  editor. When a race uses pits, this mod keeps BeamJoy-Revived's pit menu and race screen on, with
+  your car's class and PI shown on it. Pit laps don't count for best laps or the qualifying grid. If
+  BeamJoy-Revived's experimental tyre changes are on, you can choose a fresh set of the tyres you have
+  on. With KTS, a repair-only stop keeps your tyre wear and heat. Pit stops are new, so please tell us
+  on Discord how they work for you.
 - **The rubbered racing line is dark again** on BeamNG 0.40.6, where it had turned white or light
   grey. It starts dark grey and gets almost black as more cars lap. It sits flat on the road and
   no longer paints onto cars driving over it.
