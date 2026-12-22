@@ -1,45 +1,46 @@
-# v2.39.2 beta: BeamJoy-Revived pit stop support, a dark rubber line you can tune, tyre app and radar for everyone
+# v2.41.0 beta: class badges in the car picker, more upgrades for BeamNG cars, a bigger radar that warns earlier
 
-The first big update since 2.36.1. Motorsport now works with BeamJoy-Revived's pit stops, the rubbered racing line
-is dark again on BeamNG 0.40.6, and the tyre app and proximity radar are on for everyone. If you're
-coming from **2.16**, everything from the big update is included too: see
+The first update since 2.39.2. The vehicle selector shows each car's class and PI range, BeamNG's
+own cars get more upgrade choices, and the proximity radar is bigger, sits higher on the screen and
+warns earlier. If you're coming from **2.16**, everything from the big update is included too: see
 [What's new since 2.16.1](../../CHANGELOG.md#whats-new-since-2161-public-beta).
 
 ## What's new
 
-- **Works with BeamJoy-Revived's pit stops.** Pit stops come from BeamJoy-Revived, not from this
-  mod: you need a BeamJoy-Revived version that has them, and you set up the pit lane in its race
-  editor. When a race uses pits, this mod keeps BeamJoy-Revived's pit menu and race screen on, with
-  your car's class and PI shown on it. Pit laps don't count for best laps or the qualifying grid. If
-  BeamJoy-Revived's experimental tyre changes are on, you can choose a fresh set of the tyres you have
-  on. With KTS, a repair-only stop keeps your tyre wear and heat. Pit stops are new, so please tell us
-  on Discord how they work for you. Setup and limits: [pit guide](PITS.md).
-- **The rubbered racing line is dark again.** On BeamNG 0.40.6 it had turned into a white or light
-  grey strip. It now starts dark grey and gets almost black as more cars lap. It sits flat on the
-  road and no longer paints onto cars driving over it.
-- **Rubber line opacity.** Admins can choose how strongly the line is drawn on each map, from full
-  to hidden (Track settings → Rubber). Grip doesn't change.
-- **Tyre app and radar on by default.** The first time you drive on a server, the proximity radar
-  switches on, and Kagoni's Tyre Simulation tyre app appears at the lower right beside the rev
-  counter (when KTS is installed). Move them or switch them off and they stay your way.
+- **Class badges in the vehicle selector.** Each car's tile shows the class and PI range of its own
+  configurations in that group, for example A 601–671 under Class A, instead of only its default
+  configuration's rating. Cars split into sub-models, like the Cherrier Ardente, get a badge too. A
+  car whose configurations fall in two classes shows one tag with its slowest and fastest: E 230 |
+  475 C means its slowest configuration is E 230 and its fastest C 475. The badges are in colour
+  again.
+- **More upgrades for BeamNG's own cars.** The workshop now builds brake, body and engine stage
+  choices from the parts each factory or mod car already has. Choices that can't be measured
+  reliably stay hidden, and every existing upgrade keeps working.
+- **Speed limiter options are back** for factory cars, listed with the engine parts.
+- **A bigger proximity radar that warns earlier.** It now shows a car from about 20 m away instead
+  of 13 m, and turns amber from 7 m instead of 5 m (red still means almost touching). It's bigger by
+  default and sits in the upper middle of the screen, where you're looking, like in GT and Forza. In
+  **My preferences** (the gear icon), new **Size** (100–250 %) and **Height** sliders sit next to
+  Brightness, and the side choice is now Left, Centre or Right. Your on/off, side and brightness
+  settings are kept.
 
 ## What's fixed
 
-- **Track temperature reaches your tyres properly with KTS.** Before, the tyres also cooled down
-  towards the track temperature instead of the air.
-- **Brakes cool properly again with KTS** on stock and street brakes. The brake duct settings only
-  show when race brakes are fitted, and a duct setting you saved yourself is kept.
-- **Getting out and walking** no longer tries to rate you like a car.
-- **Race presets** open from the BeamJoy lobby again.
-- **Part generation can't get stuck** after an interrupted run.
+- **An upgraded factory engine keeps its rated power after you reset the car.** Before, a reset
+  could put back the factory engine friction, so the car felt different from its PI.
+- **Part throttle matches an upgraded engine** and its current wear, not just full throttle.
+- **Tyre choices keep their compound**, and Undo shows when a change is still waiting.
+- **Modified factory cars are rated against measured factory configurations**, and the car ratings
+  list is updated.
+- **Big car mods load more smoothly:** their files are read in pieces instead of all at once.
 
 ## For server owners
 
-- **Upgrade from 2.32 or 2.36:** stop the server, back up `Resources/Server/RacePrep/`, unzip the
-  new download over your server folder and start it with the start script. Your server rebuilds its
-  upgrade parts once, and players download those cars again the first time they join. Server data
-  (ratings, drivers, crews, seasons, rules) is kept.
-- Tested on BeamNG.drive 0.40.6 with BeamJoy-Revived 2.2.0.
+- **Upgrade from 2.32, 2.36 or 2.39:** stop the server, back up `Resources/Server/RacePrep/`, unzip
+  the new download over your server folder and start it with the start script. Your server
+  rebuilds its upgrade parts once (a couple of minutes), and players download those cars again the
+  first time they join. Server data (ratings, drivers, crews, seasons, rules) is kept.
+- Tested on BeamNG.drive 0.41.0 with BeamJoy-Revived 2.3.0.
 - **Pit stops** need a BeamJoy-Revived build with pit support. Races without a pit lane work as
   before. The [pit guide](PITS.md) explains the setup in BJR's race editor.
 - Coming from **2.16**? Follow the steps below instead.

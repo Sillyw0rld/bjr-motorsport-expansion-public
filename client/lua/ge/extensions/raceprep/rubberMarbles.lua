@@ -27,6 +27,8 @@ local function finite(v,a,b) v=tonumber(v);return v and v==v and v>=a and v<=b a
 local function key(x,y) return tileIndexKey(math.floor(x),math.floor(y)) end
 M.cellKey=tileIndexKey
 local function density(c) return math.max(0,c.a-(clock-c.at)*(c.fade or c.a/M.LIFETIME)) end
+-- Snapshot readers use the same clock as grip, even between cell sweeps.
+M.cellDensity=density
 M.count=function() return count end
 M.cells=function() return cells end
 M.pending=function() return pending end

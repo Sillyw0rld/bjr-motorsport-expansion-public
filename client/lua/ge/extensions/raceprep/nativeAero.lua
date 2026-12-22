@@ -27,6 +27,17 @@ function M.lookup(model,config,parts)
     local d=load()
     local m=d and d.models and d.models[model]
     if not m then return nil end
+    -- A complete measured factory kit must also change the aero input for
+    -- a saved car whose file still carries the original trim's name.
+    if model=='sbr' then
+        local donor=require('ge/extensions/raceprep/nativeStageFits').aero(model,parts)
+        if donor and m.configs[donor] then return result(m.configs[donor],'factory aero parts '..donor) end
+    end
+    if parts and (model=='etk800' or model=='bastion') then
+        local anchor=require('ge/extensions/raceprep/anchorSelection')
+        local full=require('ge/extensions/raceprep/ratingIdentity').hash(parts)
+        config=anchor.conversionSource(model,full) or config
+    end
     local exact=m.configs[tostring(config or ''):lower()]
     if exact then return result(exact,'probe') end
     local have,haveN,list={},0,{}

@@ -3,7 +3,7 @@
 ## Play and run a server
 - [v2.39.2 beta release notes](distribution/RELEASE-NOTES.md): highlights, upgrade steps and beta limits.
 - [Everyday use](distribution/USAGE.md): join, upgrade, tune, race and manage updates.
-- [Installation](distribution/INSTALLATION.md): package layout, launchers and preflight.
+- [Installation](distribution/INSTALLATION.md): step-by-step server setup, hosting panels and fixing problems.
 - [Custom donors](distribution/CUSTOM-DONORS.md): add your own engines and drivetrains.
 - [BeamNG cars in the workshop](distribution/NATIVE-FACTORY-PARTS.md): factory parts and race rules.
 

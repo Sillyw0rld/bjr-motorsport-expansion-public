@@ -36,9 +36,14 @@ local GROUPS = {
         "balancing", "turbo", "supercharger", "exhaust", "camshaft", "radiator", "oilcooler", "intercooler" } },
 }
 
+local sbrAero={sbr_lip_f=true,sbr_lip_fl=true,sbr_lip_fr=true,sbr_diffuser_r=true,sbr_exhausttip=true}
 local function groupOf(slotID, native)
     local s = string.lower(tostring(slotID or ""))
-    if native and (s:find('spoiler',1,true) or ('_'..s..'_'):find('_wing_',1,true)) then return 'aero' end
+    -- Some native cars put the factory limiter under the driving
+    -- electronics, outside an ECU slot. Use the same rule for both.
+    if native and s:match('_speedlimit$') then return 'engine' end
+    if native and (sbrAero[s] or s:find('spoiler',1,true) or ('_'..s..'_'):find('_wing_',1,true)) then return 'aero' end
+    if native and (s:match('_body$') or s:match('_frame$') or s:match('_chassis$')) then return 'body' end
     if s == "camso_tuning_parameters" then return "aero" end
     for _, g in ipairs(GROUPS) do
         for _, w in ipairs(g.words) do

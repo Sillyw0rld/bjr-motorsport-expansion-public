@@ -28,7 +28,7 @@ local seed=assert(loadstring(io.popen('python3 -I tests/json2lua.py server/RaceP
 local baseKey;for k,e in pairs(seed.entries)do if e.model=='etkc'and e.config=='kc6x_360_A'and e.source~='computed'then baseKey=k end end;assert(baseKey)
 local main=read('server/RacePrep/RacePrep.lua');local fn=assert(main:match('(features%.factoryRating=function%(car%).-\nend)\n'))
 local saved={model='etkc',config='my_build',parts=seed.entries[baseKey].parts,pi=550}
-local env=setmetatable({features={autoRatings={defaultKey=function()end}},AnchorSelection=dofile('server/RacePrep/AnchorSelection.lua'),ratingSeed=seed,
+local env=setmetatable({features={autoRatings={defaultKey=function()end}},AnchorSelection=dofile('server/RacePrep/AnchorSelection.lua'),RatingIdentity=dofile('server/RacePrep/RatingIdentity.lua'),ratingSeed=seed,
  ratings={entries={saved=saved,[baseKey]=seed.entries[baseKey]},baselines=seed.baselines}},{__index=_G})
 local chunk=assert(loadstring(fn..'\nreturn features.factoryRating'));setfenv(chunk,env);local factory=chunk()
 assert(factory({ratingKey='saved'})==seed.entries[baseKey],'renamed saved setup resolves to its factory base')

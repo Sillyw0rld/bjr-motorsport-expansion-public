@@ -190,6 +190,13 @@
 #raceprep-bjr-root .asc-day-head{margin:0;font-size:1em}
 #raceprep-bjr-root .asc-ev{border:1px solid var(--me-line);border-left:3px solid var(--me-line);border-radius:4px;padding:.5em .8em;background:var(--me-surface);max-width:60em}
 #raceprep-bjr-root .asc-ev-current{border-left-color:var(--me-orange)}
+#raceprep-bjr-root .asc-title{position:relative;isolation:isolate;flex-shrink:0;overflow:hidden;padding:1.1em 1.35em;background:linear-gradient(108deg,#0c3039,#101a23 58%,#19232d);color:#f5f9fa;line-height:1.55;overflow-wrap:anywhere}
+#raceprep-bjr-root .asc-title::before{content:"";position:absolute;inset:0 -4em 0 53%;z-index:-1;transform:skewX(-20deg);background:conic-gradient(#ffffff16 25%,transparent 0 50%,#ffffff16 0 75%,transparent 0) 0 0 / 3em 3em;mask-image:linear-gradient(to right,transparent,#000)}
+#raceprep-bjr-root .asc-title h3{font-size:1.65em;font-weight:800;font-style:italic;line-height:1.2;margin:.25em 0}
+#raceprep-bjr-root .asc-title .asc-title-mark{float:right;color:#f4cb70;line-height:1.05;font-size:2.9em;font-weight:900;font-style:italic;letter-spacing:-.05em;margin-left:.4em}
+#raceprep-bjr-root .asc-title b{color:#f4cb70}
+#raceprep-bjr-root .asc-title-list summary{width:fit-content;cursor:pointer}
+#raceprep-bjr-root .asc-title small{display:block;margin-top:.7em;font-size:.91em;color:#ccdae1}
 #raceprep-bjr-root .asc-ev-done{border-left-color:#57b96a;opacity:.85}
 #raceprep-bjr-root .asc-ev-missed{border-left-color:#ff9292;opacity:.75}
 #raceprep-bjr-root .asc-ev-future{opacity:.8}
@@ -249,10 +256,12 @@
 #raceprep-bjr-root .asc-bar{flex:0 0 6em;height:.55em;border-radius:3px;background:#0007;border:1px solid var(--me-line);overflow:hidden}
 #raceprep-bjr-root .asc-bar i{display:block;height:100%;background:var(--me-orange)}
 #raceprep-bjr-root .asc-worn b{color:#ffb35c}
-#raceprep-bjr-root .asc-svc{display:flex;flex-direction:column;gap:1px;font-size:.84em}
-#raceprep-bjr-root .asc-svc-row{display:flex;justify-content:space-between;gap:.6em;padding:.08em 0}
-#raceprep-bjr-root .asc-svc-row span{color:var(--me-muted)}
-#raceprep-bjr-root .asc-svc-row b{flex:0 0 11.5em;text-align:right;font-weight:400}
+#raceprep-bjr-root .asc-svc{display:flex;flex-direction:column;flex:none;font-size:.86em}
+#raceprep-bjr-root .asc-svc-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:.16em .45em;padding:.45em 0;border-bottom:1px solid var(--me-line)}
+#raceprep-bjr-root .asc-svc-row span{flex:1 1 7em;min-width:0;overflow-wrap:anywhere}
+#raceprep-bjr-root .asc-svc-row b{margin-left:auto;font-weight:600}
+#raceprep-bjr-root .asc-svc-row small{color:var(--me-muted);font-size:.93em;font-variant-numeric:tabular-nums}
+#raceprep-bjr-root .asc-svc-row .asc-svc-price{margin-left:auto}
 #raceprep-bjr-root .asc-spec{display:flex;flex-direction:column;gap:.1em;font-size:.86em}
 #raceprep-bjr-root .asc-spec p{display:flex;justify-content:space-between;gap:.6em;margin:.1em 0}
 #raceprep-bjr-root .asc-spec p span{color:var(--me-muted)}
@@ -262,10 +271,20 @@
 /* Calendar split: the month grid flexes on the left with the legend beside
    it; the selected day + upcoming list live in the right column. */
 #raceprep-bjr-root .asc-cal-split{display:flex;flex:1;min-height:0;gap:12px}
+#raceprep-bjr-root .asc-cal-tools{display:flex;align-items:center;flex-wrap:wrap;gap:.5em}
+#raceprep-bjr-root .asc-cal-tools b{min-width:1.5em;text-align:center;font-variant-numeric:tabular-nums}
+#raceprep-bjr-root .asc-cal-tools .btn{padding:.38em .85em}
+#raceprep-bjr-root .asc-cal-right .asc-actions{flex-wrap:wrap}
+#raceprep-bjr-root .asc-cal-right .asc-actions .btn{white-space:normal;padding:.4em .62em;max-width:100%}
+@media(max-width:1536px),(max-height:820px){
+ #raceprep-bjr-root .rp-asc.rp-frame.rp-calendar:not(.rp-fullscreen){left:8vw;top:8vh;width:84vw;height:84vh}
+}
 #raceprep-bjr-root .asc-cal-left{flex:1.35;min-width:0;display:flex;gap:6px;min-height:0}
-#raceprep-bjr-root .asc-cal{flex:1;max-width:none;align-content:start;overflow-y:auto;overflow-x:hidden;min-height:0}
+#raceprep-bjr-root .asc-cal{flex:1;max-width:none;align-content:start;grid-auto-rows:max-content;overflow-y:auto;overflow-x:hidden;min-height:0}
 #raceprep-bjr-root .asc-legend-v{flex:0 0 5.2em;display:flex;flex-direction:column;gap:.3em;color:var(--me-muted);font-size:.76em;align-self:flex-start}
-#raceprep-bjr-root .asc-cal-right{flex:0 1 17em;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#raceprep-bjr-root .asc-cal-right{flex:0 1 26em;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#raceprep-bjr-root .rp-asc.rp-calendar .asc-cal-right{flex-basis:clamp(26em,43%,38em)}
+#raceprep-bjr-root .rp-asc.rp-calendar .asc-legend-v{flex-basis:8.5em}
 #raceprep-bjr-root .asc-day .asc-todaymark{position:absolute;top:2px;right:4px;background:var(--me-orange);color:#fff;font-style:normal;font-weight:700;font-size:.6em;letter-spacing:.05em;padding:0 .35em;border-radius:2px;line-height:1.6}
 #raceprep-bjr-root .asc-day.asc-today{border-color:var(--me-orange)}
 #raceprep-bjr-root .asc-day.asc-sel{outline:2px solid var(--me-orange);outline-offset:-2px;background:var(--me-surface)}
@@ -501,11 +520,31 @@
 #raceprep-bjr-root .rp-notice{margin:10px 0;padding:10px 14px;border-radius:7px;border:1px solid #3a434e;border-left:3px solid #4fb4ff;background:rgba(79,180,255,.07);font-size:13px;line-height:1.5;color:var(--me-text)}
 #raceprep-bjr-root .rp-notice.rp-notice-action{border-left-color:#ff8a1f;background:rgba(255,138,31,.09)}
 #raceprep-bjr-root .rp-field input{background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.2);border-radius:0;font-size:15px}#raceprep-bjr-root .rp-field input:focus{outline:none;border-bottom-color:#ff8a1f}
+/* The driving HUD would cover the event price, buttons and garage controls.
+   Ascension windows only exist while open. Leave the in-window services intact. */
+body:has(.mission-control-layout) :is(#ascension-living-world,#ascension-clock,#ascension-engine-wear),
+body:has(#raceprep-bjr-root .rp-window.rp-asc) :is(#ascension-living-world,#ascension-clock,#ascension-engine-wear){visibility:hidden}
+/* In a career the list of removed parts can outgrow the window. Keep the
+   pending purchase and the current Cup requirements above the guide. */
+#raceprep-bjr-root .rp-asc .rp-career-sell{flex:0 0 auto;max-height:33%;overflow:auto;min-width:0;border-top:1px solid var(--me-line)}
+#raceprep-bjr-root .rp-asc .rp-career-sell summary{padding:.5em 0;cursor:pointer;font-weight:600;color:var(--me-orange-text)}
+#raceprep-bjr-root .rp-asc .rp-career-sell td{overflow-wrap:anywhere}
+#raceprep-bjr-root .rp-asc .rp-shop-side .rp-side-actions{order:-1;flex:none;border:0;padding:6px 0}
+#raceprep-bjr-root .rp-asc .rp-shop-side .rp-row{justify-content:space-between}
+#raceprep-bjr-root .rp-asc .rp-shop-side .rp-row .btn{padding:.5em .7em}
+#raceprep-bjr-root .rp-asc .rp-shop-side .rp-side-actions>small{overflow-wrap:anywhere}
+#raceprep-bjr-root .rp-asc .asc-shop-target{font-size:13px;display:grid;gap:4px;padding:0 0 8px;border-bottom:1px solid var(--me-line);font-variant-numeric:tabular-nums}
+#raceprep-bjr-root .rp-asc .asc-shop-target b{color:var(--me-orange-text)}
+@media(max-width:1536px),(max-height:820px){
+ #raceprep-bjr-root .rp-frame.rp-asc.rp-upgrading:not(.rp-fullscreen){left:6vw;top:6vh;width:88vw;height:88vh}
+ #raceprep-bjr-root .rp-asc.rp-upgrading .rp-main-tabs{gap:6px 1em}
+ #raceprep-bjr-root .rp-asc.rp-upgrading .rp-main-tabs .btn{font-size:14px;padding:.45em .65em}
+}
 </style>
 <!-- 2.32.0: no floating launch button in game; BJR:ME opens from BeamJoy's menu (Motorsport page). previewLaunch exists only in the browser preview fixture. -->
 <button class="btn rp-launch info" ng-if="$ctrl.state.previewLaunch" ng-click="$ctrl.toggle()">Motorsport Expansion</button>
 <div class="rp-backdrop" ng-if="$ctrl.open && $ctrl.state.frontend==='ascension'"></div>
-<div class="rp-window rp-frame" ng-class="{'rp-fullscreen':$ctrl.full,'rp-workshop-mode':$ctrl.tab==='setup' || $ctrl.tab==='upgrades' || $ctrl.isCareerPane(),'rp-asc':$ctrl.state.frontend==='ascension'}" ng-if="$ctrl.open" role="dialog" aria-label="{{$ctrl.brand.name}}"><header class="rp-head"><div class="rp-head-car"><span class="rp-brand" title="{{$ctrl.brand.title}}"><svg class="rp-brand-logo" ng-if="$ctrl.brand.logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5l4.5-4.5 4.5 4.5"/><path d="M10.5 10.5 15 6l4.5 4.5"/></svg>{{$ctrl.brand.name}}</span><b>{{$ctrl.headCarLabel()}}</b><rp-rating ng-if="!$ctrl.headOnFoot()" entry="$ctrl.headCar().rating" status="$ctrl.headCar().ratingStatus"></rp-rating><span class="rp-muted" ng-if="$ctrl.headCar().summary && !$ctrl.headOnFoot()">{{$ctrl.headCar().summary.hp | number:0}} hp · {{$ctrl.headCar().summary.massKG | number:0}} kg · {{$ctrl.headCar().summary.frontShare * 100 | number:0}}% front</span><span class="rp-muted" ng-if="$ctrl.state.trackTemp">Track {{$ctrl.state.trackTemp.track | number:1}} °C</span><span class="rp-muted">{{$ctrl.sessionLabel()}}</span></div><div class="rp-head-meta"><button type="button" class="rp-close rp-prefs-toggle" ng-class="{'rp-on':$ctrl.prefsOpen}" ng-click="$ctrl.prefsOpen=!$ctrl.prefsOpen" aria-label="My preferences" title="My preferences" aria-expanded="{{!!$ctrl.prefsOpen}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><span class="rp-version rp-money" ng-if="$ctrl.state.career" title="Career money">$ {{$ctrl.state.career.money | number:2}}</span><span class="rp-version">v{{$ctrl.state.version || 'dev'}}</span><button type="button" class="rp-close rp-full-toggle" ng-click="$ctrl.toggleFull()" aria-label="{{$ctrl.full?'Normal size':'Full screen'}}" title="{{$ctrl.full?'Normal size':'Full screen'}}"><svg ng-if="!$ctrl.full" width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8.5 1.5h4v4M12.5 1.5l-4.5 4.5M5.5 12.5h-4v-4M1.5 12.5l4.5-4.5"></path></svg><svg ng-if="$ctrl.full" width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12.5 5.5h-4v-4M8.5 5.5l4-4M1.5 8.5h4v4M5.5 8.5l-4 4"></path></svg><span class="rp-full-label">{{$ctrl.full?'Normal size':'Full screen'}}</span></button><button type="button" class="rp-close" ng-click="$ctrl.toggle()" aria-label="Close" title="Close"><svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"></path></svg></button></div></header><div class="rp-body">
+<div class="rp-window rp-frame" ng-class="{'rp-fullscreen':$ctrl.full,'rp-workshop-mode':$ctrl.tab==='setup' || $ctrl.tab==='upgrades' || $ctrl.isCareerPane(),'rp-asc':$ctrl.state.frontend==='ascension','rp-upgrading':$ctrl.tab==='upgrades','rp-calendar':$ctrl.tab==='calendar'}" ng-if="$ctrl.open" role="dialog" aria-label="{{$ctrl.brand.name}}"><header class="rp-head"><div class="rp-head-car"><span class="rp-brand" title="{{$ctrl.brand.title}}"><svg class="rp-brand-logo" ng-if="$ctrl.brand.logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16.5l4.5-4.5 4.5 4.5"/><path d="M10.5 10.5 15 6l4.5 4.5"/></svg>{{$ctrl.brand.name}}</span><b>{{$ctrl.headCarLabel()}}</b><rp-rating ng-if="!$ctrl.headOnFoot()" entry="$ctrl.headCar().rating" status="$ctrl.headCar().ratingStatus"></rp-rating><span class="rp-muted" ng-if="$ctrl.headCar().summary && !$ctrl.headOnFoot()">{{$ctrl.headCar().summary.hp | number:0}} hp · {{$ctrl.headCar().summary.massKG | number:0}} kg · {{$ctrl.headCar().summary.frontShare * 100 | number:0}}% front</span><span class="rp-muted" ng-if="$ctrl.state.trackTemp">Track {{$ctrl.state.trackTemp.track | number:1}} °C</span><span class="rp-muted">{{$ctrl.sessionLabel()}}</span></div><div class="rp-head-meta"><button type="button" class="rp-close rp-prefs-toggle" ng-class="{'rp-on':$ctrl.prefsOpen}" ng-click="$ctrl.prefsOpen=!$ctrl.prefsOpen" aria-label="My preferences" title="My preferences" aria-expanded="{{!!$ctrl.prefsOpen}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><span class="rp-version rp-money" ng-if="$ctrl.state.career" title="Career money">$ {{$ctrl.state.career.money | number:2}}</span><span class="rp-version">v{{$ctrl.state.version || 'dev'}}</span><button type="button" class="rp-close rp-full-toggle" ng-click="$ctrl.toggleFull()" aria-label="{{$ctrl.full?'Normal size':'Full screen'}}" title="{{$ctrl.full?'Normal size':'Full screen'}}"><svg ng-if="!$ctrl.full" width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8.5 1.5h4v4M12.5 1.5l-4.5 4.5M5.5 12.5h-4v-4M1.5 12.5l4.5-4.5"></path></svg><svg ng-if="$ctrl.full" width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12.5 5.5h-4v-4M8.5 5.5l4-4M1.5 8.5h4v4M5.5 8.5l-4 4"></path></svg><span class="rp-full-label">{{$ctrl.full?'Normal size':'Full screen'}}</span></button><button type="button" class="rp-close" ng-click="$ctrl.toggle()" aria-label="Close" title="Close"><svg width="16" height="16" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"></path></svg></button></div></header><div class="rp-body">
 <div class="rp-warning" ng-if="!$ctrl.state.serverManaged">Waiting for the Motorsport Expansion server plugin. Race rules cannot be confirmed yet.</div>
 <div class="rp-row" ng-if="$ctrl.state.yellow || $ctrl.state.falseStart"><strong class="rp-warning">{{$ctrl.state.yellow}}</strong><strong class="rp-error" ng-if="$ctrl.state.falseStart">FALSE START</strong></div>
 <div class="rp-tabs rp-main-tabs"><span class="rp-tab-group" ng-repeat="g in $ctrl.tabGroups" role="group" aria-label="{{g.label}}"><small>{{g.label | uppercase}}</small><span><button class="btn" ng-repeat="tab in g.tabs" ng-class="{'rp-active':$ctrl.tab===tab}" aria-pressed="{{$ctrl.tab===tab}}" ng-click="$ctrl.selectTab(tab,$event)">{{$ctrl.tabTitle(tab)}}</button></span></span><span class="rp-tab-spacer"></span><button class="btn" ng-if="$ctrl.state.frontend!=='ascension'" ng-class="{'rp-active':$ctrl.tab==='settings'}" aria-pressed="{{$ctrl.tab==='settings'}}" ng-click="$ctrl.selectTab('settings',$event)">Motorsport settings</button></div>
@@ -516,7 +555,7 @@
 <label class="rp-pref"><input type="checkbox" ng-model="$ctrl.towerVisible"><span><b>Timing tower</b><small>The running order down the side of the screen.</small></span></label>
 <label class="rp-pref"><input type="checkbox" ng-model="$ctrl.strategyVisible"><span><b>Fuel strategy HUD</b><small>Fuel left and the laps it lasts.</small></span></label>
 <label class="rp-pref"><input type="checkbox" ng-model="$ctrl.radarEnabled" ng-change="$ctrl.radarSetting()"><span><b>Proximity radar</b><small>Shows cars beside you. Fades out when you're clear.</small></span></label>
-<div class="rp-pref-sub" ng-if="$ctrl.radarEnabled"><span>Position</span><md-select aria-label="Radar position" ng-model="$ctrl.radarPosition" ng-change="$ctrl.radarDisplaySetting()"><md-option value="left">Lower left</md-option><md-option value="centre">Lower centre</md-option><md-option value="right">Lower right</md-option></md-select><span>Brightness</span><span class="rp-slider-control"><input type="range" aria-label="Radar brightness" min="30" max="100" step="5" rp-number-range ng-model="$ctrl.radarOpacity" ng-change="$ctrl.radarDisplaySetting()"><output>{{$ctrl.radarOpacity}}%</output></span></div>
+<div class="rp-pref-sub" ng-if="$ctrl.radarEnabled"><span>Position</span><md-select aria-label="Radar position" ng-model="$ctrl.radarPosition" ng-change="$ctrl.radarDisplaySetting()"><md-option value="left">Left</md-option><md-option value="centre">Centre</md-option><md-option value="right">Right</md-option></md-select><span>Height</span><span class="rp-slider-control"><input type="range" aria-label="Radar height" min="0" max="85" step="5" rp-number-range ng-model="$ctrl.radarHeight" ng-change="$ctrl.radarDisplaySetting()"><output>{{$ctrl.radarHeight}}%</output></span><span>Size</span><span class="rp-slider-control"><input type="range" aria-label="Radar size" min="100" max="250" step="5" rp-number-range ng-model="$ctrl.radarSize" ng-change="$ctrl.radarDisplaySetting()"><output>{{$ctrl.radarSize}}%</output></span><span>Brightness</span><span class="rp-slider-control"><input type="range" aria-label="Radar brightness" min="30" max="100" step="5" rp-number-range ng-model="$ctrl.radarOpacity" ng-change="$ctrl.radarDisplaySetting()"><output>{{$ctrl.radarOpacity}}%</output></span></div>
 <button class="btn" ng-if="$ctrl.driving.practice" ng-click="$ctrl.hiddenSession=null">Show session overlay</button>
 <h4>Pop-ups</h4>
 <label class="rp-pref"><input type="checkbox" ng-model="$ctrl.rewardPopups" ng-change="$ctrl.rewardSetting()"><span><b>Reward pop-ups</b><small>XP cards after a race and reward notices during a session.</small></span></label>
@@ -530,9 +569,9 @@
  <div class="asc-mycars" ng-if="$ctrl.tab==='mycars'">
   <section class="asc-fleet" aria-label="Your garage">
    <div class="asc-car-head"><span class="asc-cap">YOUR GARAGE</span><span class="asc-muted">{{($ctrl.state.myCar.cars || []).length}} car{{($ctrl.state.myCar.cars || []).length===1?'':'s'}}</span></div>
-   <button type="button" class="asc-carpick-row" ng-repeat="c in $ctrl.state.myCar.cars track by c.invId" ng-class="{'asc-on':c.invId===$ctrl.state.myCar.sel}" ng-click="$ctrl.selectCar(c.invId);$ctrl.blur($event)">
+   <button type="button" class="asc-carpick-row" ng-repeat="c in $ctrl.state.myCar.cars track by c.invId" ng-disabled="c.unavailable" ng-class="{'asc-on':c.invId===$ctrl.state.myCar.sel}" ng-click="$ctrl.selectCar(c.invId);$ctrl.blur($event)">
     <img ng-if="c.thumbnail" ng-src="{{c.thumbnail}}" alt=""><i class="asc-carpick-noimg" ng-if="!c.thumbnail">🚗</i>
-    <span class="asc-carpick-name"><b>{{c.name}}</b><small class="asc-muted">{{c.class?c.class+' '+c.pi:''}}{{c.current?' · seated':''}}{{c.favorite?' · ★':''}}{{c.hasData?(c.spawned?'':' · as of d'+c.asOf):' · no data'}}</small></span>
+    <span class="asc-carpick-name"><b>{{c.name}}</b><small ng-if="c.unavailable">{{c.unavailable}}</small><small ng-if="!c.unavailable && c.accessWait">{{c.accessWait}}</small><small class="asc-muted">{{c.class?c.class+' '+c.pi:''}}{{c.current?' · seated':''}}{{c.favorite?' · ★':''}}{{c.hasData?(c.spawned?'':' · as of d'+c.asOf):' · no data'}}</small></span>
    </button>
    <p class="asc-muted" ng-if="!($ctrl.state.myCar.cars || []).length">No cars yet — buy one from the dealer on the garage computer.</p>
   </section>
@@ -541,13 +580,25 @@
     <div class="asc-car-img"><img ng-if="$ctrl.state.myCar.selected.thumbnail" ng-src="{{$ctrl.state.myCar.selected.thumbnail}}" alt="{{$ctrl.state.myCar.selected.name}}"><i ng-if="!$ctrl.state.myCar.selected.thumbnail">🚗</i></div>
     <h4>{{$ctrl.state.myCar.selected.name}} <small class="asc-muted" ng-if="$ctrl.state.myCar.selected.year">· {{$ctrl.state.myCar.selected.year}}</small></h4>
     <p class="asc-car-badges"><rp-rating entry="$ctrl.state.myCar.selected.rating" status="$ctrl.state.myCar.selected.ratingStatus"></rp-rating><span class="asc-chip" ng-if="$ctrl.state.myCar.selected.seated">seated</span><span class="asc-chip" ng-if="$ctrl.state.myCar.selected.spawned && !$ctrl.state.myCar.selected.seated">spawned</span></p>
+    <p class="asc-why" ng-if="$ctrl.state.myCar.selected.accessWait">{{$ctrl.state.myCar.selected.accessWait}}</p>
+    <p class="asc-muted" ng-if="!$ctrl.state.myCar.selected.spawned && !$ctrl.state.myCar.selected.accessWait">For a car in storage, use the garage computer → My vehicles → your car → Retrieve.</p>
     <p class="asc-muted" ng-if="$ctrl.state.myCar.selected.noData">No data yet — drive it once.</p>
     <p class="asc-muted" ng-if="!$ctrl.state.myCar.selected.noData && !$ctrl.state.myCar.selected.spawned && $ctrl.state.myCar.selected.asOf">cached · as of day {{$ctrl.state.myCar.selected.asOf}}</p>
-    <p class="asc-fuel" ng-if="$ctrl.state.myCar.selected.fuelPct>=0"><span>Fuel</span><b class="asc-bar"><i ng-style="{width:($ctrl.state.myCar.selected.fuelPct*100)+'%'}"></i></b><em>{{$ctrl.state.myCar.selected.fuelPct*100 | number:0}}%</em></p>
+    <p class="asc-fuel" ng-if="$ctrl.state.myCar.selected.fuelPct>=0"><span>Fuel / charge</span><b class="asc-bar"><i ng-style="{width:($ctrl.state.myCar.selected.fuelPct*100)+'%'}"></i></b><em>{{$ctrl.state.myCar.selected.fuelPct*100 | number:0}}%</em></p>
+    <div ng-if="$ctrl.canFindFuel()">
+     <button type="button" class="btn info" ng-click="$ctrl.findFuel();$ctrl.blur($event)">Find fuel or charging</button>
+     <small class="asc-muted">Replaces your GPS route.</small>
+    </div>
     <p class="asc-cond" ng-if="$ctrl.state.myCar.selected.cond" ng-class="{'asc-worn':$ctrl.state.myCar.selected.cond.worn}"><span>Engine condition</span><b>{{100-$ctrl.state.myCar.selected.cond.lossPct}}%</b></p>
     <div class="asc-svc" ng-if="($ctrl.state.myCar.selected.services || []).length">
      <div class="asc-cap">SERVICES</div>
-     <div class="asc-svc-row" ng-repeat="s in $ctrl.state.myCar.selected.services" ng-class="{'asc-worn':s.due || s.overdue}"><span>{{s.title || $ctrl.serviceLabel(s.id)}}</span><b>{{s.disabled?'Available after the maintenance update':s.overdue?'Overdue':s.due?'Due':'OK'}}</b></div>
+     <div class="asc-svc-row" ng-repeat="s in $ctrl.state.myCar.selected.services" ng-class="{'asc-worn':!s.disabled && (s.failed || s.state==='due' || s.state==='overdue' || (s.id==='overhaul' && $ctrl.state.myCar.selected.cond.worn))}">
+      <span>{{s.title || $ctrl.serviceLabel(s.id)}}</span>
+      <b>{{$ctrl.serviceStatus(s,$ctrl.state.myCar.selected.cond)}}</b>
+      <small ng-if="s.sinceKm != null && s.intervalKm > 0">{{s.sinceKm | number:0}} / {{s.intervalKm | number:0}} counted km</small>
+      <small ng-if="!s.disabled && s.price != null" class="asc-svc-price">${{s.price | number:0}}</small>
+     </div>
+     <small class="asc-muted">Service at Shuffleboard Garage</small>
     </div>
    </div>
    <div class="asc-mycar-stats">
@@ -555,14 +606,14 @@
     <div class="asc-spec" ng-if="$ctrl.state.myCar.selected.spec || $ctrl.state.myCar.selected.drivetrain">
      <div class="asc-cap">ENGINE &amp; CHASSIS</div>
      <p ng-if="$ctrl.state.myCar.selected.spec.engineName"><span>Engine</span><b>{{$ctrl.state.myCar.selected.spec.engineName}}</b></p>
-     <p ng-if="$ctrl.state.myCar.selected.spec.hp"><span>Power / torque</span><b>{{$ctrl.state.myCar.selected.spec.hp | number:0}} hp · {{$ctrl.state.myCar.selected.spec.nm | number:0}} Nm</b></p>
+     <p ng-if="$ctrl.state.myCar.selected.spec.hp"><span>Rated power / torque</span><b>{{$ctrl.state.myCar.selected.spec.hp | number:0}} hp · {{$ctrl.state.myCar.selected.spec.nm | number:0}} Nm</b></p>
      <p ng-if="$ctrl.state.myCar.selected.spec.displacement || $ctrl.state.myCar.selected.spec.cylinders"><span>Layout</span><b>{{$ctrl.state.myCar.selected.spec.displacement?$ctrl.state.myCar.selected.spec.displacement+' L ':''}}{{$ctrl.state.myCar.selected.spec.cylinders}} · {{$ctrl.state.myCar.selected.spec.aspiration}}</b></p>
      <p ng-if="$ctrl.state.myCar.selected.spec.redline"><span>Redline</span><b>{{$ctrl.state.myCar.selected.spec.redline | number:0}} rpm</b></p>
      <p ng-if="$ctrl.state.myCar.selected.spec.gearbox"><span>Gearbox</span><b>{{$ctrl.state.myCar.selected.spec.gearbox}}</b></p>
      <p ng-if="$ctrl.state.myCar.selected.drivetrain"><span>Drivetrain</span><b>{{$ctrl.state.myCar.selected.drivetrain}}</b></p>
      <p ng-if="$ctrl.state.myCar.selected.tyres"><span>Tyres</span><b>{{$ctrl.state.myCar.selected.tyres.front ? ($ctrl.state.myCar.selected.tyres.front.compound || 'stock') : '—'}}{{($ctrl.state.myCar.selected.tyres.front && $ctrl.state.myCar.selected.tyres.front.widthMM) ? ' ' + $ctrl.state.myCar.selected.tyres.front.widthMM + ' mm' : ''}} / {{$ctrl.state.myCar.selected.tyres.rear ? ($ctrl.state.myCar.selected.tyres.rear.compound || 'stock') : '—'}}{{($ctrl.state.myCar.selected.tyres.rear && $ctrl.state.myCar.selected.tyres.rear.widthMM) ? ' ' + $ctrl.state.myCar.selected.tyres.rear.widthMM + ' mm' : ''}}</b></p>
     </div>
-    <rp-dyno ng-if="$ctrl.state.myCar.selected.engineCurves" curves="$ctrl.state.myCar.selected.engineCurves"></rp-dyno>
+    <rp-dyno ng-if="$ctrl.state.myCar.selected.engineCurves" curves="$ctrl.state.myCar.selected.engineCurves" factor="$ctrl.state.myCar.selected.dynoFactor"></rp-dyno>
    </div>
   </div>
   <p class="asc-muted" ng-if="!$ctrl.state.myCar.selected && ($ctrl.state.myCar.cars || []).length">Pick a car on the left.</p>
@@ -636,27 +687,70 @@
 </aside></div></section>
 <section class="rp-upgrade-section rp-workspace" ng-if="$ctrl.tab==='upgrades'"><div class="rp-paned rp-paned-3">
 <nav class="rp-nav" aria-label="Upgrade categories"><span ng-repeat="g in $ctrl.groups track by g[0]" style="display:contents"><button type="button" ng-class="{'rp-active':$ctrl.group===g[0]}" ng-click="$ctrl.group=g[0];$ctrl.blur($event)">{{g[1]}}</button><div class="rp-subnav" ng-if="$ctrl.group===g[0] &amp;&amp; $ctrl.shopTypes().length>1"><button type="button" ng-repeat="t in $ctrl.shopTypes() track by t.id" ng-class="{'rp-active':$ctrl.shopType().id===t.id}" title="{{t.subtitle}}" ng-click="$ctrl.selectShopType(t);$ctrl.blur($event)">{{t.title}}</button></div></span>
+ <div ng-if="$ctrl.group==='drivetrain' &amp;&amp; $ctrl.driveKitRows().length" style="padding:8px 4px">
+  <button class="btn info" ng-click="$ctrl.draftDriveKit()" ng-disabled="$ctrl.shopLocked()">Draft ETK {{$ctrl.driveKitTarget()}}</button>
+  <small>Includes both differentials, the transfer case and matching traction control. Keeps the 2.81 gearing. Check the cart for shafts and axle parts.</small>
+ </div>
+ <div ng-if="$ctrl.group==='aero' &amp;&amp; $ctrl.aeroKitRows().length" style="padding:8px 4px">
+  <button class="btn info" ng-click="$ctrl.draftAeroKit()" ng-disabled="$ctrl.shopLocked()">Draft Hillclimb kit</button>
+  <small>Includes the wing, splitter with both extensions, diffuser and exhaust tip. Review the price before applying.</small>
+ </div>
  <div ng-if="($ctrl.group==='engine' || $ctrl.group==='airfuel') &amp;&amp; $ctrl.state.moreEngineSlots" style="padding:8px 4px"><button class="btn info" ng-click="$ctrl.send('engineSlots')" ng-disabled="$ctrl.shopLocked()">Show more engine parts</button><small>Add this car’s extra engine slots.</small></div></nav>
 <div class="rp-pane">
 <div class="rp-shop-figures rp-shop-stage" ng-class="{'rp-stage-dyno':$ctrl.shopUsesDyno()}"><div class="rp-cap">{{$ctrl.shopUsesDyno()?'ENGINE DYNO':'PERFORMANCE'}}</div>
 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><rp-rating entry="$ctrl.state.car.rating" status="$ctrl.state.car.ratingStatus"></rp-rating><span class="rp-muted" ng-if="$ctrl.state.lastUpgrade.before">was {{$ctrl.state.lastUpgrade.before.class}} {{$ctrl.state.lastUpgrade.before.pi}}</span></div>
 <span class="rp-muted" ng-if="$ctrl.upgradeCount()">Apply pending parts to update these figures.</span>
-<p class="rp-muted">PI estimate: Not rated yet. Apply the draft to re-rate the car and show its exact PI.</p>
+<p class="rp-muted" ng-if="$ctrl.state.frontend!=='ascension'">PI estimate: Not rated yet. Apply the draft to re-rate the car and show its exact PI.</p>
+<p class="rp-muted" ng-if="$ctrl.state.frontend==='ascension' &amp;&amp; $ctrl.upgradeCount()">Check PI to try these parts before paying.</p>
 
-<div class="rp-dyno-container" ng-if="$ctrl.shopUsesDyno()"><rp-dyno curves="$ctrl.state.engineCurves" before="$ctrl.dynoBefore"></rp-dyno><p class="rp-muted" ng-if="!$ctrl.state.engineCurves.current">Engine curve unavailable for this car.</p></div><p class="rp-muted" ng-if="$ctrl.shopIsPower() &amp;&amp; !$ctrl.shopUsesDyno()">This car has no available dyno curve. Fitted performance figures are shown below.</p><rp-performance ng-if="!$ctrl.shopUsesDyno()" performance="$ctrl.state.performance" summary="$ctrl.state.car.summary" dirty="$ctrl.upgradeCount()>0"></rp-performance>
+<div class="rp-dyno-container" ng-if="$ctrl.shopUsesDyno()"><rp-dyno curves="$ctrl.state.engineCurves" before="$ctrl.dynoBefore" factor="$ctrl.state.career.dynoFactor"></rp-dyno><p class="rp-muted" ng-if="!$ctrl.state.engineCurves.current">Engine curve unavailable for this car.</p></div><p class="rp-muted" ng-if="$ctrl.shopIsPower() &amp;&amp; !$ctrl.shopUsesDyno()">This car has no available dyno curve. Fitted performance figures are shown below.</p><rp-performance ng-if="!$ctrl.shopUsesDyno()" performance="$ctrl.state.performance" summary="$ctrl.state.car.summary" dirty="$ctrl.upgradeCount()>0"></rp-performance>
 </div>
 
 <p class="rp-warning" ng-if="$ctrl.state.ruleScopeName">Race rules for {{$ctrl.state.ruleScopeName}} apply: parts they do not allow are locked.</p>
-<div class="rp-shop-options rp-shop-grid" role="group" aria-label="Part options"><button type="button" class="rp-option" ng-repeat="o in $ctrl.shopOptions() track by o.id" ng-class="{'rp-active':$ctrl.shopChosen(o),'rp-option-fitted':$ctrl.shopFitted(o),'rp-option-pending':$ctrl.shopChosen(o) &amp;&amp; !$ctrl.shopFitted(o)}" aria-label="{{o.title}}" aria-pressed="{{$ctrl.shopChosen(o)}}" data-value="{{o.id}}" ng-disabled="$ctrl.shopLocked() || o.unsafe" ng-click="$ctrl.chooseShopOption(o)" title="{{o.unsafe || o.tooltip || o.title}}"><b>{{$ctrl.optionHeading(o)}}</b><span>{{$ctrl.optionEffect(o)}}</span><small>{{o.unsafe?'🔒 '+o.unsafe:$ctrl.shopFitted(o)?'✓ Fitted':$ctrl.shopChosen(o)?'Pending':'Select'}}<span ng-if="o.immediate &amp;&amp; !$ctrl.shopFitted(o)"> · fits now</span><span class="rp-option-price" ng-if="$ctrl.state.frontend==='ascension' &amp;&amp; o.price!=null &amp;&amp; !o.unsafe &amp;&amp; !$ctrl.shopFitted(o)"> · {{o.owned?'Owned · free refit':('$'+(o.price|number:2))}}</span></small></button><p class="rp-muted" ng-if="!$ctrl.shopOptions().length">Choose a compatible part type on the left.</p></div>
+<p class="rp-muted" ng-if="$ctrl.state.career.modFitNotice">{{$ctrl.state.career.modFitNotice}}</p>
+<p class="rp-muted" ng-if="$ctrl.shopType().row.stageNotice">{{$ctrl.shopType().row.stageNotice}}</p>
+<div class="rp-shop-options rp-shop-grid" role="group" aria-label="Part options"><button type="button" class="rp-option" ng-repeat="o in $ctrl.shopOptions() track by o.id" ng-class="{'rp-active':$ctrl.shopChosen(o),'rp-option-fitted':$ctrl.shopFitted(o),'rp-option-pending':$ctrl.shopChosen(o) &amp;&amp; !$ctrl.shopFitted(o)}" aria-label="{{o.title}}" aria-pressed="{{$ctrl.shopChosen(o)}}" data-value="{{o.id}}" ng-disabled="$ctrl.shopLocked() || o.unsafe" ng-click="$ctrl.chooseShopOption(o)" title="{{o.unsafe || o.tooltip || o.title}}"><b>{{$ctrl.optionHeading(o)}}</b><span>{{$ctrl.optionEffect(o)}}</span><small>{{o.unsafe?'🔒 '+o.unsafe:$ctrl.shopFitted(o)?'✓ Fitted':$ctrl.shopChosen(o)?'Pending':'Select'}}<span ng-if="o.immediate &amp;&amp; !$ctrl.shopFitted(o)"> · fits now</span><span class="rp-option-price" ng-if="$ctrl.state.frontend==='ascension' &amp;&amp; o.price!=null &amp;&amp; !o.unsafe &amp;&amp; !$ctrl.shopFitted(o)"> · {{o.owned?'Owned · free refit':('$'+(o.price|number:2))}}</span></small></button><div ng-if="!$ctrl.shopOptions().length">
+ <p class="rp-muted">{{$ctrl.emptyShopHint()}}</p>
+ <button type="button" ng-if="$ctrl.engineAlternative()" ng-click="$ctrl.browseEngine()">Browse engine parts</button>
+</div></div>
 <div class="rp-selected-effect" ng-if="$ctrl.chosenShopOption()"><b>{{$ctrl.chosenShopOption().title}}</b><p ng-if="$ctrl.chosenShopOption().tooltip">{{$ctrl.chosenShopOption().tooltip}}</p><small>{{$ctrl.shopFitted($ctrl.chosenShopOption())?'Currently fitted':'Pending selection'}}</small></div>
 <p class="rp-muted" ng-if="$ctrl.shopType().kind==='compound'">{{$ctrl.tyreNote($ctrl.tyres[$ctrl.shopType().tyre.axle].compound)}}</p>
 <div ng-if="$ctrl.group==='conversion' &amp;&amp; $ctrl.state.conversionAvailability.length"><div class="rp-cap">OTHER APPROVED ENGINES</div><p class="rp-muted" ng-repeat="o in $ctrl.state.conversionAvailability track by $index"><b>{{o.layout}}</b> · {{o.reason}}</p></div>
 <div ng-if="$ctrl.group==='drivetrain' &amp;&amp; $ctrl.state.drivetrainAvailability.length"><div class="rp-cap">DRIVETRAIN AVAILABILITY</div><p class="rp-muted" ng-repeat="o in $ctrl.state.drivetrainAvailability track by $index"><b>{{o.layout}}</b> · {{o.reason}}</p></div>
 </div>
-<aside class="rp-side rp-shop-side"><div class="rp-guide rp-guide-side"><img ng-src="{{$ctrl.artwork($ctrl.shopGuide().image)}}" alt="{{$ctrl.shopHelp()[0]}} illustration"><div><b>{{$ctrl.shopType().title || $ctrl.shopHelp()[0]}}</b><p>{{$ctrl.shopHelp()[1]}}</p><p class="rp-tip"><b>Tip</b>{{$ctrl.shopHelp()[2]}}</p></div></div><span style="flex:1"></span>
-<div class="rp-side-actions"><small class="rp-muted"><span ng-if="$ctrl.upgradeCount()">Pending: {{$ctrl.upgradeSummary()}}.</span><span ng-if="!$ctrl.upgradeCount()">Packages fit immediately; part and body choices use Apply.</span> Fuel is restored after reload.</small><small class="rp-muted rp-career-total" ng-if="$ctrl.state.career &amp;&amp; $ctrl.state.career.draft">Estimated total: $ {{$ctrl.state.career.draft.total | number:2}} (incl. $ {{$ctrl.state.career.draft.taxes | number:2}} tax)</small><small class="rp-muted rp-career-total" ng-if="$ctrl.state.career &amp;&amp; $ctrl.state.career.cart &amp;&amp; $ctrl.state.career.cart.total>0">Cart: $ {{$ctrl.state.career.cart.total | number:2}} (incl. $ {{$ctrl.state.career.cart.taxes | number:2}} tax)</small><div class="rp-row"><button class="btn warning" ng-click="$ctrl.send('undo')" ng-disabled="$ctrl.shopLocked()">Undo</button><button class="btn warning" ng-click="$ctrl.discardUpgrades()" ng-disabled="!$ctrl.upgradeCount()">Discard</button><button class="btn success" ng-click="$ctrl.applyUpgrades()" ng-disabled="!$ctrl.upgradeCount() || $ctrl.shopLocked()">Apply ({{$ctrl.upgradeCount()}})</button></div></div>
+<aside class="rp-side rp-shop-side"><div class="rp-guide rp-guide-side"><img ng-src="{{$ctrl.artwork($ctrl.shopGuide().image)}}" alt="{{$ctrl.shopHelp()[0]}} illustration"><div><b>{{$ctrl.shopType().title || $ctrl.shopHelp()[0]}}</b><p>{{$ctrl.shopHelp()[1]}}</p><p class="rp-tip"><b>Tip</b> {{$ctrl.shopHelp()[2]}}</p></div></div><span style="flex:1"></span>
+<div class="rp-side-actions">
+<div class="asc-shop-target" ng-if="$ctrl.state.frontend==='ascension' &amp;&amp; $ctrl.upgradeCount()" aria-live="polite">
+ <button type="button" class="btn info" ng-if="!$ctrl.checkedPI().pi" ng-disabled="$ctrl.shopLocked() || $ctrl.checkedPI().waiting" ng-click="$ctrl.checkPI()">{{$ctrl.checkedPI().waiting?'Checking PI…':'Check PI'}}</button>
+ <span class="rp-muted" ng-if="!$ctrl.checkedPI()">Test these parts on a temporary car for free.</span>
+ <span class="rp-warning" ng-if="$ctrl.checkedPI().message">{{$ctrl.checkedPI().message}}</span>
+ <b ng-if="$ctrl.checkedPI().pi">With these parts · {{$ctrl.checkedPI().class}} {{$ctrl.checkedPI().pi}}</b>
+ <span ng-if="$ctrl.checkMargin()" ng-class="{'rp-warning':$ctrl.checkedPI().pi > $ctrl.state.career.roundTarget.high || $ctrl.checkedPI().pi &lt; $ctrl.state.career.roundTarget.low}">{{$ctrl.checkMargin()}}</span>
+ <details ng-if="$ctrl.quoteChange &amp;&amp; $ctrl.checkedPI().pi">
+  <summary>Previous check · PI {{$ctrl.quoteChange.pi}} · ${{$ctrl.quoteChange.price | number:2}}</summary>
+  <span class="rp-muted">{{$ctrl.quoteChange.label}}</span>
+ </details>
+ <span ng-if="$ctrl.quoteChange &amp;&amp; $ctrl.checkedPI().pi" ng-class="{'rp-warning':$ctrl.quoteChange.cost>0 &amp;&amp; $ctrl.quoteChange.delta&lt;=0}">
+  {{$ctrl.quoteChange.delta===0?'Same PI':($ctrl.quoteChange.delta>0?'+':'')+$ctrl.quoteChange.delta+' PI'}} ·
+  <span ng-if="$ctrl.quoteChange.cost===0">Same price</span>
+  <span ng-if="$ctrl.quoteChange.cost">${{($ctrl.quoteChange.cost>0?$ctrl.quoteChange.cost:-$ctrl.quoteChange.cost) | number:2}} {{$ctrl.quoteChange.cost>0?'more':'less'}}</span>
+ </span>
+</div>
+<div class="asc-shop-target" ng-if="$ctrl.state.frontend==='ascension' &amp;&amp; $ctrl.state.career.roundTarget">
+ <b>{{$ctrl.state.career.roundTarget.name}} · Round {{$ctrl.state.career.roundTarget.round}} · PI {{$ctrl.state.career.roundTarget.low}}–{{$ctrl.state.career.roundTarget.high}}</b>
+ <span ng-if="$ctrl.state.career.roundTarget.delta>0">Fitted car needs {{$ctrl.state.career.roundTarget.delta}} more PI</span>
+ <span ng-if="$ctrl.state.career.roundTarget.delta&lt;0">Fitted car is {{-$ctrl.state.career.roundTarget.delta}} PI over the limit</span>
+ <span ng-if="$ctrl.state.career.roundTarget.delta===0">Fitted car is in the PI range</span>
+ <span ng-if="$ctrl.state.career.roundTarget.entered">Entry paid</span>
+ <span ng-if="$ctrl.state.career.roundTarget.fee>0" ng-class="{'rp-warning':$ctrl.state.career.money-($ctrl.state.career.draft.total||0)&lt;$ctrl.state.career.roundTarget.fee}">Keep ${{$ctrl.state.career.roundTarget.fee | number:0}} for entry</span>
+</div>
+<small class="rp-muted"><span ng-if="$ctrl.upgradeCount()">Pending: {{$ctrl.upgradeSummary()}}.</span><span ng-if="!$ctrl.upgradeCount()">Packages fit immediately; part and body choices use Apply.</span> Fuel is restored after reload.</small>
+<small class="rp-muted" ng-if="$ctrl.upgradeCount() &amp;&amp; $ctrl.state.career.draft.newTyres != null">Matching tyres included · {{$ctrl.state.career.draft.newTyres ? ('$ ' + ($ctrl.state.career.draft.newTyres | number:2) + ' before tax') : 'from inventory'}}</small>
+<small class="rp-muted rp-career-total" ng-if="$ctrl.state.career &amp;&amp; $ctrl.state.career.draft &amp;&amp; $ctrl.upgradeCount()">Estimated total: $ {{$ctrl.state.career.draft.total | number:2}} (incl. $ {{$ctrl.state.career.draft.taxes | number:2}} tax)</small><small class="rp-muted rp-career-total" ng-if="$ctrl.state.career &amp;&amp; $ctrl.state.career.cart &amp;&amp; $ctrl.state.career.cart.total>0">Cart: $ {{$ctrl.state.career.cart.total | number:2}} (incl. $ {{$ctrl.state.career.cart.taxes | number:2}} tax)</small><div class="rp-row"><button class="btn warning" ng-click="$ctrl.send('undo')" ng-disabled="$ctrl.shopLocked()">Undo</button><button class="btn warning" ng-click="$ctrl.discardUpgrades()" ng-disabled="!$ctrl.upgradeCount()">Discard</button><button class="btn success" ng-click="$ctrl.applyUpgrades()" ng-disabled="!$ctrl.upgradeCount() || $ctrl.shopLocked()">Apply ({{$ctrl.upgradeCount()}})</button></div></div>
 </aside></div>
-<fieldset class="rp-career-sell" ng-if="$ctrl.state.frontend==='ascension' &amp;&amp; $ctrl.state.career"><legend>Owned parts for this car</legend><p class="rp-muted" ng-if="!$ctrl.state.career.sellables.length">Nothing sellable in the parts inventory for this car yet. Removed parts land here.</p><table class="rp-sell-table" ng-if="$ctrl.state.career.sellables.length"><tr><th>Part</th><th>Value</th><th></th></tr><tr ng-repeat="s in $ctrl.state.career.sellables track by s.partId"><td>{{s.title}}</td><td>$ {{s.price | number:2}}</td><td><button class="btn warning" ng-click="$ctrl.send('sellPart',{partId:s.partId})" ng-disabled="$ctrl.state.applying">Sell</button></td></tr></table></fieldset>
+<details class="rp-career-sell" ng-if="$ctrl.state.frontend==='ascension' &amp;&amp; $ctrl.state.career.sellables.length">
+<summary>Owned parts for this car ({{$ctrl.state.career.sellables.length}}) · View or sell</summary>
+<table class="rp-sell-table" ng-if="$ctrl.state.career.sellables.length"><tr><th>Part</th><th>Value</th><th></th></tr><tr ng-repeat="s in $ctrl.state.career.sellables track by s.partId"><td>{{s.title}}</td><td>$ {{s.price | number:2}}</td><td><button class="btn warning" ng-click="$ctrl.send('sellPart',{partId:s.partId})" ng-disabled="$ctrl.state.applying">Sell</button></td></tr></table></details>
 </section>
 <section class="rp-weekend-section" ng-if="$ctrl.tab==='sessions'">
 <div class="rp-steps" ng-if="$ctrl.weekendRunning()"><span ng-repeat="st in $ctrl.weekendSteps() track by st.id" style="display:flex;align-items:center"><span class="rp-step-line" ng-if="!$first"></span><span class="rp-step" ng-class="{'rp-done':st.state==='done','rp-now':st.state==='now'}"><i>{{$index+1}}</i><span><b>{{st.label}}</b><small>{{st.detail}}</small></span></span></span><span class="rp-tab-spacer" style="flex:1"></span><button class="btn" ng-if="$ctrl.can('weekend') &amp;&amp; ($ctrl.state.weekend.stage==='practice' || $ctrl.state.weekend.stage==='qualifying')" ng-click="$ctrl.send('weekendNext')">{{$ctrl.state.weekend.stage==='practice' &amp;&amp; $ctrl.state.weekend.qualifyingMinutes?'Skip to qualifying':'Skip to race'}}</button><button class="btn danger" ng-if="$ctrl.can('weekend')" ng-click="$ctrl.send('weekendEnd')">End weekend</button></div>

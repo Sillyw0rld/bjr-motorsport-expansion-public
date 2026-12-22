@@ -41,7 +41,7 @@ def clean(output):
     """remove generated files from a previous run (cars may have been removed)"""
     removed = 0
     for folder in (Path(output) / 'vehicles').glob('*/raceprep'):
-        for f in folder.glob('rp_*.jbeam'):
+        for f in [*folder.glob('rp_*.jbeam'),*folder.glob('rp_native_tyre_candidates.json')]:
             f.unlink()
             removed += 1
         if not any(folder.iterdir()):
@@ -119,6 +119,9 @@ def run(resources, statics, output, update_donors=False, add_donors=(), donors=N
             drivetrains = {'parts': 0, 'models': 0}
     print(f"engine conversion library: {library['parts']} compatible pairs for {library['models']} cars", flush=True)
     print(f"drivetrain conversion library: {drivetrains['parts']} compatible layouts for {drivetrains['models']} cars", flush=True)
+    import native_parts_io
+    native = native_parts_io.run(resources, output, tyre_resources or resources, tyre_donors=tyre_donors)
+    print(f"native: {native['parts']} parts; {len(native['hidden'])} hidden", flush=True)
     import part_prices
     car_values = {}
     for model, car in cars.items():

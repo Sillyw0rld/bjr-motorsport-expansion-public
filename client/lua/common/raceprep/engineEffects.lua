@@ -167,6 +167,38 @@ function E.limitNative(curve,reference,spec)
     for _,p in ipairs(curve) do result[#result+1]={p[1],p[2]*scale} end
     return result,scale
 end
+-- Cumulative crank power gains. Median of each Automation model's ratio
+-- to its own stock engine, in the *factory* class. Never derive hp from PI.
+-- Vehicles with a different induction package retain their own calibration.
+local medianGains={
+    E={0.2237066,0.5965509,1.0439641},
+    D={0.5074539,1.3532105,2.3681184},
+    C={0.1384819,0.3692852,0.6749304},
+    B={0.1779171,0.4744457,0.9220968},
+    A={0.0896882,0.2391684,0.4856574},
+    S={0.1019212,0.2717899,0.5461702},
+    R={0.0659606,0.1608949,0.2980851},
+}
+-- Preserve room for a second purchase on engines that already hit their
+-- factory torque ceiling at Stage 1. Stage 3 checks the fitted internals.
+local usableShare={.77,1,1}
+function E.nativeStageScale(rated,reference,spec,step,canonical)
+    local stockHP,actualHP=E.peak(reference),E.peak(canonical or rated)
+    local peak=0
+    for _,point in ipairs(rated) do peak=math.max(peak,point[2]) end
+    local limit=spec.nativeTorqueLimit
+    assert(stockHP>0 and actualHP>0 and peak>0 and limit>0,'Native stage curve unavailable')
+    local packageSpec={layout=spec.layout,litres=spec.litres,potentialSettings=spec.potentialSettings,
+        fittedForcedInduction=spec.fittedForcedInduction,stockForcedInduction=spec.stockForcedInduction}
+    for key,value in pairs(assert(E.PACKAGES[step])) do packageSpec[key]=value end
+    local gain=E.gain(stockHP,packageSpec)
+    local targets=medianGains[spec.nativeStageClass]
+    if targets then
+        local available=math.max(0,actualHP*limit/peak-stockHP)
+        gain=math.min(stockHP*targets[step],available*usableShare[step])
+    end
+    return math.min(limit/peak,(stockHP+gain)/actualHP)
+end
 function E.gain(stockHP,spec)
     local cfg=E.settings(spec.potentialSettings)
     local weights={};for i,p in ipairs(E.PACKAGES) do weights[i]=strength(p) end

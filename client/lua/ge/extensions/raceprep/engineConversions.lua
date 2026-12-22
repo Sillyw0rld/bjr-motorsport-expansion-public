@@ -4,6 +4,7 @@
 -- are generated at build time; no engine mesh or drivetrain conversion.
 local C={}
 local catalog
+function C.clearCatalog() catalog=nil end
 function C.catalog()
     if not catalog then
         catalog=(jsonReadFile and jsonReadFile('/vehicles/rp_engine_swaps/raceprep/rp_swap_library.json')) or {models={}}

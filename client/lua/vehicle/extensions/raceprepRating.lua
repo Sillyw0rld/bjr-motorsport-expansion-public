@@ -31,7 +31,7 @@ local function shadowModule(name,device,data)
     if not ok then error(err) end
     return factory
 end
-local function engineData(data)
+local function engineData(data,includePeak)
     local out={}
     for _,actual in pairs(powertrain.getDevicesByCategory("engine") or {}) do
         local jd=data[actual.name]
@@ -137,10 +137,52 @@ local function engineData(data)
                     for _,p in ipairs(torque) do p[2]=p[2]*scale end
                 else
                     local rated=torque
+                    local peakNm=tonumber(td.maxTorque) or 0
                     if data.nativeBase.nativeMax then
-                        for _,candidate in ipairs(engineData(data.nativeBase.nativeMax)) do if candidate.name==actual.name then rated=candidate.torque;maxRPM=candidate.maxRPM end end
+                        for _,candidate in ipairs(engineData(data.nativeBase.nativeMax,true)) do if candidate.name==actual.name then
+                            rated=candidate.torque
+                            peakNm=math.max(peakNm,candidate.peakNm or 0)
+                            if not data.engineSpec.nativeTorqueLimit then maxRPM=candidate.maxRPM end
+                        end end
                     end
-                    torque,scale=require('common/raceprep/engineEffects').limitNative(rated,reference.torque,deepcopy(data.engineSpec))
+                    local effects=require('common/raceprep/engineEffects')
+                    local canonical=torque
+                    torque,scale=effects.limitNative(rated,reference.torque,deepcopy(data.engineSpec))
+                    if data.engineSpec.nativeTorqueLimit then
+                        local peak=0
+                        for _,p in ipairs(rated) do peak=math.max(peak,p[2]) end
+                        if data.engineSpec.nativePackageStep then
+                            scale=effects.nativeStageScale(rated,reference.torque,data.engineSpec,data.engineSpec.nativePackageStep,canonical)
+                            -- The PI curve is sampled and rounded. Bound the fitted scale
+                            -- by the full engine peak at both factory and maximum boost.
+                            if peakNm>0 then scale=math.min(scale,data.engineSpec.nativeTorqueLimit/peakNm) end
+                        elseif peak>0 then scale=math.min(scale,data.engineSpec.nativeTorqueLimit/peak) end
+                        torque={}
+                        for _,p in ipairs(canonical) do torque[#torque+1]={p[1],p[2]*scale} end
+                    elseif data.careerNativeLimit and data.nativeBase.nativePartsChanged and scale>1 then
+                        -- Individual ECUs and forced induction use the fitted engine's
+                        -- own rating. Limit only the added power. PI still uses the
+                        -- maximum adjustable curve, with the same scale as physics.
+                        local limit=tonumber(jd.maxTorqueRating)
+                        if limit and limit>0 and peakNm>0 and peakNm*scale>limit then
+                            scale=math.max(1,limit/peakNm)
+                            torque={}
+                            for _,p in ipairs(rated) do torque[#torque+1]={p[1],p[2]*scale} end
+                        end
+                    end
+                    if data.engineSpec.nativeParityTurbo then
+                        -- The real turbo owns the physics spool. Discount only its gain in PI.
+                        local unboosted=deepcopy({powertrain=data.powertrain,[actual.name]=data[actual.name]})
+                        unboosted[actual.name].turbocharger=nil
+                        for _,control in ipairs(engineData(unboosted)) do
+                            if control.name==actual.name then
+                                for _,point in ipairs(torque) do
+                                    local base=effects.interpolate(control.torque,point[1])*scale
+                                    point[2]=point[2]-math.max(0,point[2]-base)*effects.LAG_PI_DISCOUNT.turbo_small
+                                end
+                            end
+                        end
+                    end
                 end
                 local peak=0;for _,p in ipairs(torque) do if p[1]*p[2]>peak then peak=p[1]*p[2];td.maxPowerRPM=p[1] end end
                 data._nativeEngineScales=data._nativeEngineScales or {};data._nativeEngineScales[actual.name]=scale
@@ -150,7 +192,8 @@ local function engineData(data)
                 end
             end
         end
-        out[#out+1]={name=actual.name,type=actual.type,maxRPM=maxRPM,maxPowerRPM=td.maxPowerRPM,torque=torque}
+        out[#out+1]={name=actual.name,type=actual.type,maxRPM=maxRPM,maxPowerRPM=td.maxPowerRPM,torque=torque,
+            peakNm=includePeak and tonumber(td.maxTorque) or nil}
     end
     return out
 end

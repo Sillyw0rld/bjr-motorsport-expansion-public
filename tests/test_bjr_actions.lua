@@ -205,6 +205,13 @@ do
  assert(R.getLiveCarData(7).mass==1300 and snapCmds==1,'liveSnapshots cached across 5 s ticks while vdata unchanged')
  d.vdata={activeParts={},variables={}}
  assert(R.getLiveCarData(7)==nil and snapCmds==2,'vdata change invalidates liveSnapshots and requests once')
+ R.refreshLiveCar(7)
+ R.onLiveSnapshot(7,'live-2',{mass=1522})
+ assert(R.getLiveCarData(7)==nil and snapCmds==3,'ignore a dry snapshot still in flight on workshop entry')
+ R.onLiveSnapshot(7,'live-3',{mass=1639})
+ assert(R.getLiveCarData(7).mass==1639)
+ R.refreshLiveCar(7)
+ assert(R.getLiveCarData(7)==nil and snapCmds==4,'refresh cached mass on a new visit')
  -- F9: classStyle caches JS string and scopes MutationObserver to badged/bracketed elements
  local executedJS
  be={executeJS=function(_,s) executedJS=s end}
@@ -212,4 +219,24 @@ do
  CS.injectSelectorBadges()
  assert(executedJS and executedJS:find('#raceprep%-bjr%-root') and executedJS:find("indexOf%('%['%)"),'MutationObserver ignores #raceprep-bjr-root and unbracketed text')
  print('PASS: closed-window snapshot, vdata-keyed U.list cache, and cached FS/diff checks')
+end
+
+-- Sale acknowledgements belong to the action, never the persistent error footer.
+do
+ local root='ge/extensions/raceprep/'
+ local frontend=package.loaded[root..'frontend']
+ local host=package.loaded[root..'career/host']
+ local broker=package.loaded[root..'career/workshop']
+ local notices={}
+ package.loaded[root..'frontend']={isCareer=function()return true end}
+ package.loaded[root..'career/host']={notice=function(text,kind)notices[#notices+1]={text,kind} end}
+ package.loaded[root..'career/workshop']={sellParts=function(ids)return ids[1]==3,'Not in inventory.' end}
+ local career=dofile('client/lua/ge/extensions/raceprepBJR.lua')
+ assert(career.dispatch{action='sellPart',payload={partId=3}})
+ assert(not career.message and #notices==1 and notices[1][2]=='success','sale must be a temporary success')
+ assert(not career.dispatch{action='sellPart',payload={partId=4}})
+ assert(#notices==2 and notices[2][1]=='Not in inventory.' and notices[2][2]~='success')
+ package.loaded[root..'frontend']=frontend
+ package.loaded[root..'career/host']=host
+ package.loaded[root..'career/workshop']=broker
 end

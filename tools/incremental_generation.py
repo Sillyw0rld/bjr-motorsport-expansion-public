@@ -59,7 +59,16 @@ def inspect(beammp, donors=None):
     source = canonical({k: registry[k] for k in ('engines', 'drivetrains')})
     inputs = {'generator': generator_hash(), 'donors': digest(json.dumps(source, sort_keys=True).encode()), 'cars': {}}
     nonauto = []
-    cars = fleet.discover(client, report=nonauto)
+    cars = fleet.discover_all(client, report=nonauto, native_resources=os.environ.get('RACEPREP_NATIVE_SOURCES'))
+    # Native rim/tyre/engine sources also live in common.zip, independently
+    # of each car ZIP. Invalidate native outputs when those code inputs move.
+    common_root=Path(os.environ.get('RACEPREP_NATIVE_SOURCES') or client)
+    common=common_root/'common.zip'
+    if any(r.get('native') for r in cars.values()) and common.is_file():
+        st=common.stat();stamp=[str(common),st.st_size,st.st_mtime_ns]
+        old=previous.get('inputs',{}).get('nativeCommon',{})
+        hashed=old.get('sha256') if old.get('stamp')==stamp else __import__('native_parts_io').fingerprint(common)
+        inputs['nativeCommon']={'stamp':stamp,'sha256':hashed}
     for entry in nonauto:
         print(f"skipped: {entry['model']} — {entry['reason']}")
     for model, row in sorted(cars.items()):
@@ -67,16 +76,17 @@ def inspect(beammp, donors=None):
         stat = path.stat()
         stamp = [str(path), stat.st_size, stat.st_mtime_ns]
         old = previous.get('inputs', {}).get('cars', {}).get(model, {})
-        hashed = old.get('sha256') if old.get('stamp') == stamp else digest(path.read_bytes())
+        hashed = old.get('sha256') if old.get('stamp') == stamp else (__import__('native_parts_io').fingerprint(path) if row.get('native') else digest(path.read_bytes()))
         inputs['cars'][model] = {'sha256': hashed, 'config': row['config'], 'stamp': stamp}
     old_inputs = previous.get('inputs', {})
     all_changed = any(inputs[k] != old_inputs.get(k) for k in ('generator', 'donors'))
     changed = {m for m, r in inputs['cars'].items() if all_changed or
+               (cars[m].get('native') and inputs.get('nativeCommon')!=old_inputs.get('nativeCommon')) or
                any(r[k] != old_inputs.get('cars', {}).get(m, {}).get(k) for k in ('sha256', 'config'))}
     removed = set(old_inputs.get('cars', {})) - set(cars)
     for model in removed:
         old_path = old_inputs['cars'][model].get('stamp', [''])[0]
-        candidate = client / Path(old_path).name
+        candidate = Path(old_path) if Path(old_path).is_file() else client / Path(old_path).name
         if candidate.is_file() and not any(Path(c['archive']) == candidate for c in cars.values()):
             raise ValueError(f'{candidate.name}: previously supported vehicle {model} is no longer readable; previous outputs retained')
     with zipfile.ZipFile(archive) as z:
@@ -225,9 +235,13 @@ def update(beammp, verbose=False, donors=None, check=False, server_session=False
                 z.extractall(shipped)
             for model in changed:
                 source = Path(plan['cars'][model]['archive'])
-                shutil.copyfile(source, resources / source.name)
+                target=resources/source.name
+                try:
+                    target.symlink_to(source.resolve())
+                except OSError:
+                    shutil.copyfile(source,target)
             # Some archives contain multiple models: all of them are regenerated.
-            batch_models = set(fleet.discover(resources))
+            batch_models = set(fleet.discover_all(resources))
             affected |= batch_models
             if changed:
                 from generate_upgrades import run

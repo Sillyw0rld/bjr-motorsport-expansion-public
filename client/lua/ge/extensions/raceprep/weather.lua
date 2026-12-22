@@ -138,7 +138,7 @@ end
 
 --- track: the server's per-map view ({level, weather = {enabled, cloudCover,
 --- fogDensity, rainDrops, tempNoon, tempDusk, tempMidnight, tempDawn}})
-W.update = function(track, clock)
+W.update = function(track, clock, refresh)
     if clearDirty then
         -- one update with the flag set is enough for BeamNG to re-read the curve
         pcall(function() clearDirty:setEditorDirty(false) end)
@@ -152,7 +152,7 @@ W.update = function(track, clock)
     local w = track and track.weather
     local active = type(w) == "table" and w.enabled == true and
         (not track.level or tostring(track.level):lower() == tostring(level or ""):lower())
-    if (clock or 0) - lastCheck < 2 then return end
+    if refresh ~= true and (clock or 0) - lastCheck < 2 then return end
     lastCheck = clock or 0
     local status = {}
     for field, io in pairs(IO) do

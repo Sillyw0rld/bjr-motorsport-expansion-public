@@ -179,8 +179,9 @@ See [Discord posts](#discord-posts) to enable optional award announcements.
 ### Proximity radar
 
 The radar is on for everyone at first. In **Grid**, switch **Proximity radar**
-off or on, choose Lower left, Lower centre or Lower right, and adjust **Radar
-brightness**. Position, brightness and the on/off preference are saved on your
+off or on, choose Left, Centre or Right, and set its **Height** on the screen,
+**Size** and **Brightness**. It shows a car from about 20 m away and turns amber
+from 7 m. Your radar settings and the on/off preference are saved on your
 client; if you switch it off, it stays off. Choose a position clear of your
 other BeamNG apps. Close the main window to see it while driving.
 
@@ -597,7 +598,7 @@ These are personal controls, not staff permissions:
 | Grid: Driving HUD / Timing tower | On / On | For this UI session. |
 | Grid: Fuel strategy HUD | On | For this UI session. |
 | Grid: Proximity radar | On | Yes; switching it off stays off. |
-| Radar position / brightness | Lower centre / 75% (30–100%) | Yes. |
+| Radar side / height / size / brightness | Centre / 65% (0–85%) / 175% (100–250%) / 75% (30–100%) | Yes. |
 | Rivals: Target ghost / Your best ghost | On / On | Yes; also follow BJR activity markers. |
 | Grid: Reward pop-ups | On | Yes; race cards and reward notices. |
 | Grid: Rival notices | On | Yes; overtakes and join list; delivery still marks seen. |

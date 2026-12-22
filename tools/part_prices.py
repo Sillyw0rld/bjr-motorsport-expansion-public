@@ -17,6 +17,7 @@ The pass rewrites nothing else: ``"value":N`` is injected as text at the start
 of each part's ``information`` object, so generated files keep their exact
 formatting. The Lua port (generator/partprices.lua) must stay byte-identical.
 """
+import math
 import json
 import re
 import sys
@@ -154,6 +155,16 @@ def apply(root, car_values, table, parts=None, swaps=None):
         model = path.relative_to(vehicles).parts[0]
         car_value = car_values.get(model) or table['defaultCarValue']
         text = path.read_text()
+        if path.name == 'rp_generic_parts.jbeam':
+            # Native source information may contain URLs or nested author
+            # metadata. These strict JSON clones already carry fixed prices.
+            for part in json.loads(text).values():
+                value = part.get('information', {}).get('value')
+                if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+                    raise ValueError('Invalid generic part price: '+str(path))
+                counts['parts'] += 1
+                counts['kept'] += 1
+            continue
         if '//' in text or '/*' in text:
             raise ValueError('commented generated file unsupported: ' + str(path))
         edits = []

@@ -16,6 +16,10 @@ local U = {}
 local Effects=require("ge/extensions/raceprep/upgradeEffects")
 local EngineEffects=require('common/raceprep/engineEffects')
 local EngineSelection=require('common/raceprep/engineSelection')
+local NativePackages=require('common/raceprep/nativePackages')
+local Eagle=require('ge/extensions/raceprep/eagleSwap')
+local PackageShop=require('ge/extensions/raceprep/nativePackageShop')
+local Vanilla=require('ge/extensions/raceprep/vanillaConversions')
 local Conversions=require('ge/extensions/raceprep/engineConversions')
 local DrivetrainConversions=require('ge/extensions/raceprep/drivetrainConversions')
 local function indexCatalog(c)
@@ -44,9 +48,35 @@ local function withNative(c,n)
     return c
 end
 U.withNative=withNative
-local catalog=indexCatalog(withNative(jsonReadFile and jsonReadFile('/lua/ge/extensions/raceprep/upgrade-parts.json'),
-    jsonReadFile and jsonReadFile('/lua/ge/extensions/raceprep/native-parts.json')))
-U.catalog=catalog
+local catalog
+function U.reloadCatalog()
+    local path='/lua/ge/extensions/raceprep/upgrade-parts.json'
+    local generatedPath='/mods/unpacked/ascensiongenerated'..path
+    local generated=jsonReadFile and FS and FS.fileExists and FS:fileExists(generatedPath) and jsonReadFile(generatedPath)
+    -- On first generation the virtual path can still resolve to the bundled
+    -- fleet. A complete career manifest describes the cars actually installed.
+    local installed=type(generated)=='table' and generated.schemaVersion==1
+        and type(generated.parts)=='table' and type(generated.stocks)=='table'
+        and type(generated.sourceCars)=='number' and require('ge/extensions/raceprep/frontend').isCareer()
+    local base=installed and generated or jsonReadFile and jsonReadFile(path)
+    local native=jsonReadFile and jsonReadFile('/lua/ge/extensions/raceprep/native-parts.json')
+    local merged=withNative(base,native)
+    if native and native.nativeTyres and native.nativeTyres.pendingCalibration and merged.nativeTyres then
+        merged.nativeTyres.pendingCalibration=true
+    end
+    local localParts=type(generated)=='table' and generated.parts
+    for name,info in pairs(type(localParts)=='table' and localParts or {}) do
+        if info.generic or info.modBody then merged.parts[name]=info end
+        if info.modBody and info.kind=='bodyHolder' then
+            merged.nativeBodies=merged.nativeBodies or {models={}}
+            merged.nativeBodies.models[info.model]={holder=name,bodySlot=info.bodySlot,holderSlot=info.holderSlot}
+        end
+    end
+    catalog=indexCatalog(merged)
+    U.catalogPath=installed and generatedPath or path
+    U.catalog=catalog
+end
+U.reloadCatalog()
 U.indexCatalog=indexCatalog
 function U.modelParts(c,model)
     if not c or not model then return {} end
@@ -87,6 +117,31 @@ U.engineCurves=function(vehID)
     end
     if not base then return nil end
     return {stock=base,current=live.engines[1].torque,spec=spec,limit=info.stockRevLimit,info=info}
+end
+local hiddenGeneric={}
+U.genericProblem=function(vehID,name)
+    local info=catalog.parts[name]
+    if (type(name)=='string' and name:match('^rp_native_tyre_') and catalog.nativeTyres and catalog.nativeTyres.pendingCalibration)
+       or (info and info.pendingCalibration) or (type(name)=='string' and name:match('^rp_generic_tyre_') and not info) then
+        return 'Native tyre calibration and stage checks are pending.'
+    end
+    if not info and type(name)=='string' and name:match('^rp_generic_') then
+        return 'Generated part metadata is unavailable. Refresh the workshop after generation.'
+    end
+    if not (info and info.generic and info.kind=='engine') then return end
+    local r=rawget(_G,'raceprepRatings')
+    local live=r and r.getLiveCarData and r.getLiveCarData(vehID)
+    local engine
+    for _,e in ipairs(live and live.engines or {}) do if e.name==info.engineName then engine=e end end
+    if not engine or not info.torqueLimit then return 'Compiled engine torque readback unavailable.' end
+    local d=core_vehicle_manager and core_vehicle_manager.getVehicleData(vehID)
+    local fittedFactor=1
+    for _,part in pairs(d and d.vdata and d.vdata.activeParts or {}) do
+        local old=catalog.parts[part]
+        if old and old.generic and old.kind=='engine' and old.stockPart==info.stockPart then fittedFactor=old.factor end
+    end
+    local peak=Effects.peaks({{torque=engine.torque}}).nm*info.factor/fittedFactor
+    if peak>info.torqueLimit then return 'Compiled engine torque exceeds the source limit.' end
 end
 U.partEffect=function(vehID,name)
     local d=core_vehicle_manager and core_vehicle_manager.getVehicleData(vehID)
@@ -131,6 +186,17 @@ U.partEffect=function(vehID,name)
     end
     local info=catalog.parts[name]
     if info then
+        if info.pendingCalibration then
+            local problem=U.genericProblem(vehID,name)
+            return info.name,problem,problem
+        end
+        if info.generic then
+            local problem=U.genericProblem(vehID,name)
+            if problem then return info.name,problem,problem end
+            local effect=info.kind=='body' and string.format('%g%% lighter source structure; whole-car mass is read after Apply.',(1-info.factor)*100)
+                or string.format('Source %s stage x%.3f; fitted part is rated after compilation.',info.kind,info.factor)
+            return info.name,effect
+        end
         if info.kind=='aero' then
             return info.name,string.format('%.1f kg maximum at 200 km/h; +%.3f CdA; lift-to-drag %.1f. Always rated at maximum.',
                 info.maxDownforceKG,info.extraCdA,info.liftDrag)
@@ -170,6 +236,7 @@ U.GROUPS = {
     { key = "drivetrain", label = "Drivetrain" },
     { key = "suspension", label = "Suspension and brakes" },
     { key = "tyres", label = "Wheels and tyres" },
+    { key = "body", label = "Body parts" },
     { key = "aero", label = "Aero" },
     { key = "nitrous", label = "Nitrous" },
 }
@@ -197,6 +264,27 @@ U.bodyRows=function(vehID,mass)
     return bodyAdapter(d).rows(d,catalog,mass)
 end
 U.bodyProblem=function(d) return bodyAdapter(d).problem(d,catalog) end
+-- A mod car can expose separate generated body and frame components instead
+-- of a whole-car body holder. Use the same compatible part rows as the shop.
+function U.genericBodyChanges(rows,catalogue,stage)
+    local changes={}
+    for _,row in ipairs(rows) do
+        if row.group=='body' then
+            local current=catalogue.parts[row.current]
+            for _,option in ipairs(row.options or {}) do
+                local info=catalogue.parts[option.name]
+                local stock=stage=='stock' and current and current.generic and current.stockPart==option.name
+                local matches=info and info.generic and info.kind=='body' and info.stage==stage
+                if (stock or matches) and option.name~=row.current and not option.unsafe then
+                    changes[#changes+1]={row,option.name}
+                    break
+                end
+            end
+        end
+    end
+    return #changes>0 and changes or nil
+end
+
 U.bodyStage=function(vehID,key) return bodyAdapter(vehData(vehID)).find(key) end
 
 -- slot definitions of an installed part: {id, def (for compatibility), default, description}
@@ -256,6 +344,12 @@ U.inertiaProblem = function(current, currentPart, optionPart)
     end
 end
 
+-- Draft only real factory slots. Every option must also pass the ordinary
+-- career price, race rule, compatibility and cart checks.
+local hillclimbParts={
+    sbr_lip_F='sbr_bigsplitter_01a',sbr_lip_FL='sbr_bigsplitter_01a_L',sbr_lip_FR='sbr_bigsplitter_01a_R',
+    sbr_spoiler='sbr_bigwing_02c',sbr_diffuser_R='sbr_diffuser_R',sbr_exhausttip='sbr_exhausttip_custom_2'
+}
 --- upgradeable slots of a car: list of {group, path (slot ids from the
 --- root), slot, title, current, options = {{name, title, unsafe}}}
 U.list = function(vehID, getCompatible, partInfo, getPartData)
@@ -300,6 +394,7 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
     if not camso and not convertedEngine then
         for _,info in pairs(catalog.parts) do if info.native==true and info.model==model then nativeShop=true break end end
     end
+    local driveKit=model=='etk800' and require('ge/extensions/raceprep/etkDrive').enabled()
     local nativeTyreRows={}
     if not camso and not convertedEngine and catalog.nativeTyres then
         local native=require('ge/extensions/raceprep/nativeTyres')
@@ -319,6 +414,7 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
             table.insert(childPath, slot.id)
             if child then
                 local group = PartsRules.groupOf(slot.id,nativeShop)
+                if driveKit and slot.id=='etk_DSE_TC' then group='drivetrain' end
                 local model=d.vdata.model or d.config.model
                 local conversion=slot.id=='Camso_Engine' and Conversions.info(model)
                 local dtConversion=slot.id=='Camso_TransferCase' and DrivetrainConversions.info(model)
@@ -329,11 +425,28 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
                 if currentDrive=='FWD' and slot.id=='Camso_differential_rear' then group=nil end
                 local engineInfo=camso and U.engineInfo(model,d.vdata.activeParts)
                 local hubSlot=engineInfo and engineInfo.hubSlot or 'camso_tuning_parameters_engine'
+                local vanillaRecipe=Vanilla.recipes[model]
+                local donorInternals=vanillaRecipe and slot.id==vanillaRecipe.id..'_internals' and node.chosenPartName==vanillaRecipe.id
+                if donorInternals then group='engine' end
+                local pilot=NativePackages.pilots[model]
+                if pilot and (child.chosenPartName==pilot.ecu or child.chosenPartName==pilot.intake or NativePackages.options[child.chosenPartName]) then group='engine' end
                 local engineSlot=false
                 for _,id in pairs(engineInfo and engineInfo.slots or {}) do if id==slot.id then engineSlot=true end end
                 if camso and group=='engine' and not engineSlot and slot.id~=hubSlot then group=nil end
                 if group=='aero' and slot.id~='camso_tuning_parameters' and not nativeShop then group=nil end
-                if group=='body' then group=nil end -- Upgrades > Body (raceprep/weight)
+                if group=='body' then group=nil end -- Fixed whole-car stages use the Body adapter.
+                -- Generic stages replace a physical source part through the
+                -- same compatibility, preview, Apply and Undo path as factory parts.
+                if nativeShop then
+                    local fitted=catalog.parts[child.chosenPartName or '']
+                    local source=fitted and fitted.generic and fitted.stockPart or child.chosenPartName
+                    for _,candidate in pairs(U.modelParts(catalog,model)) do
+                        if candidate.generic and candidate.stockPart==source and candidate.slotType==slot.id then
+                            group=({brake='suspension',body='body',aero='aero',engine='engine'})[candidate.kind] or group
+                            break
+                        end
+                    end
+                end
                 local tyreRow=nativeTyreRows[table.concat(childPath,'/')]
                 if nativeShop and group=='tyres' and tyreRow then
                     -- Keep compound/width RP rows, with compatible factory choices
@@ -356,7 +469,7 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
                 end
                 if group then
                     local names = getCompatible(slot.def) or {}
-                    local options = {}
+                    local options,hiddenStages = {},{}
                     local currentPart = inertia and getPartData(child.chosenPartName)
                     for _, n in ipairs(names) do
                         local keep=true
@@ -368,9 +481,16 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
                             local source=fitted and fitted.native and fitted.model==model and fitted.stockPart or child.chosenPartName
                             local candidate=catalog.parts[n]
                             keep=not n:match('^rp_') or n==child.chosenPartName or
-                                (candidate and candidate.native==true and candidate.model==model and
+                                (candidate and not (n:match('^rp_native_tyre_') and catalog.nativeTyres and catalog.nativeTyres.pendingCalibration) and not candidate.pendingCalibration and candidate.native==true and candidate.model==model and
                                  candidate.stockPart==source and candidate.slotType==slot.id)
                         end
+                        local package=NativePackages.options[n]
+                        if package then
+                            local current=child.chosenPartName
+                            local old=NativePackages.options[current]
+                            keep=package.model==model and (current==package.source or old and old.source==package.source)
+                        end
+                        if donorInternals then keep=n==vanillaRecipe.id..'_heavy' end
                         if conversion then keep=Conversions.option(model,n)~=nil end
                         if dtConversion then keep=DrivetrainConversions.option(model,n)~=nil end
                         if slot.id==hubSlot and camso then keep=engineInfo and n==engineInfo.hub end
@@ -378,7 +498,9 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
                         if slot.id=='camso_tuning_parameters' then keep=catalog.parts[n] and catalog.parts[n].kind=='aero' end
                         if keep then
                         local effect,tip,blocked,power=U.partEffect(vehID,n)
+                        local candidateInfo=catalog.parts[n]
                         local o = { name = n, title = effect or title(n), tooltip=tip, power=power,
+                            genericKind=candidateInfo and candidateInfo.generic and candidateInfo.kind or nil,
                             rule = U.ruleItem(model, engineInfo, n, group) } -- race-rule caps (raceprep/upgradeRules)
                         -- BeamNG cars: a factory engine part other than the spawned config's
                         if not o.rule and group == 'engine' and not camso and PartsRules.factoryPart then
@@ -394,8 +516,21 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
                         if inertia and n ~= child.chosenPartName and not conversion and not dtConversion then
                             o.unsafe = U.inertiaProblem(inertia, currentPart, getPartData(n))
                         end
+                        if package and n~=child.chosenPartName then
+                            o.unsafe=PackageShop.checkTree(vehID,d,U.changedTree(d.config.partsTree,childPath,n))
+                            o.rule={kind='engine',rank=package.stage or 2}
+                        end
                         if blocked and n ~= child.chosenPartName then o.unsafe = o.unsafe or blocked end
-                        table.insert(options, o)
+                        local generic=catalog.parts[n]
+                        if package and package.stage and o.unsafe then
+                            hiddenStages[package.stage]=o.unsafe
+                        elseif generic and generic.generic and blocked and n~=child.chosenPartName then
+                            local key=model..'/'..n..'/'..blocked
+                            if not hiddenGeneric[key] then
+                                hiddenGeneric[key]=true
+                                if log then log('I','raceprepParts','hidden: '..key) end
+                            end
+                        else table.insert(options,o) end
                         end
                     end
                     -- the fitted part is always an option, so its dropdown never shows blank
@@ -480,12 +615,13 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
                     end)
                     -- the body holder is stock aero
                     local holder = catalog.parts[child.chosenPartName or ""] and catalog.parts[child.chosenPartName].kind == "bodyHolder"
-                    if #options >= 2 then
+                    local stageNotice=hiddenStages[1] or hiddenStages[2] or hiddenStages[3]
+                    if #options >= 2 or stageNotice then
                         local fittedOpt=dtConversion and DrivetrainConversions.option(model,child.chosenPartName)
                         table.insert(out, { group = group, path = childPath, slot = slot.id,
                             title = conversion and 'Engine conversion' or dtConversion and 'Drivetrain conversion' or slot.id==hubSlot and camso and "Engine upgrades" or slot.id=="camso_tuning_parameters" and "Aero kit" or slot.description or slot.id, current = holder and "" or child.chosenPartName or "",
                             currentTitle = (holder or (child.chosenPartName or "") == "") and "None" or (fittedOpt and fittedOpt.title) or title(child.chosenPartName),
-                            options = options })
+                            options = options, stageNotice = stageNotice })
                     end
                 end
                 if child.chosenPartName and child.chosenPartName ~= "" then
@@ -495,6 +631,22 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
         end
     end
     walk(d.config.partsTree, {})
+    if model=='sbr' and require('ge/extensions/raceprep/nativeStageFits').config(model,nil,d.vdata.activeParts)=='track' then
+        for _,row in ipairs(out) do
+            if row.group=='aero' then row.kitOption=hillclimbParts[row.slot] end
+        end
+    end
+    if driveKit then
+        require('ge/extensions/raceprep/etkDrive').decorate(out,d.vdata.activeParts,true)
+        for i=#out,1,-1 do
+            if out[i].slot=='etk_DSE_TC' and not out[i].driveOption then table.remove(out,i) end
+        end
+    end
+    local eagle=Eagle.row(d,available,vehID)
+    if eagle then out[#out+1]=eagle end
+    local vanilla,hidden=Vanilla.row(d,available)
+    if vanilla then out[#out+1]=vanilla end
+    U.vanillaHidden=hidden
     -- engine rows in a natural order, the rest alphabetical
     local engineInfo=camso and U.engineInfo(d.vdata.model or d.config.model,d.vdata.activeParts)
     local rank={Camso_TransferCase=0}
@@ -526,7 +678,35 @@ U.changedTree = function(tree, path, partName)
         node = node.children and node.children[id]
         if not node then return nil end
     end
+    if tree.chosenPartName=='etk800' and require('ge/extensions/raceprep/etkDrive').preserve(newTree,node,path,partName) then return newTree end
+    local newPackage=NativePackages.options[partName]
+    local oldPackage=NativePackages.options[node.chosenPartName]
+    if newPackage then
+        local source=oldPackage and oldPackage.source or node.chosenPartName
+        if source~=newPackage.source then return nil end
+    end
+    if newPackage or (oldPackage and partName==oldPackage.source) then
+        if oldPackage and oldPackage.stage==3 and node.children then
+            node.children[NativePackages.internals(oldPackage.model)]=nil
+        end
+        if newPackage and newPackage.stage==3 then
+            local id=NativePackages.internals(newPackage.model)
+            node.children=node.children or {}
+            node.children[id]={chosenPartName=id,children={}}
+        end
+        node.chosenPartName=partName
+        return newTree
+    end
     local info=catalog.parts[partName]
+    local fitted=catalog.parts[node.chosenPartName or '']
+    local source=fitted and fitted.generic and fitted.stockPart or node.chosenPartName
+    if (info and info.generic and info.stockPart==source) or
+       (fitted and fitted.generic and partName==fitted.stockPart) then
+        -- A generic clone has the exact source child-slot schema. Keep the
+        -- fitted gearbox, gearing, pads and other compatible child selections.
+        node.chosenPartName=partName
+        return newTree
+    end
     if info and info.native==true and info.kind=='brake' and info.padSlots then
         -- Generated native brakes keep their original child slot types. Carry
         -- factory pad choices up to the stage minimum, preserving better pads.
@@ -774,12 +954,57 @@ U.compoundViolation = function(vehID, rules)
     end
 end
 
+-- Validate the current fitted source for a generated stage. The shop list
+-- can be stale after a respawn, and both runtime brokers accept draft inputs.
+U.changeProblem=function(vehID,changes)
+    local invalidDrive=require('ge/extensions/raceprep/etkDrive').problem(changes)
+    if invalidDrive then return invalidDrive end
+    for _,change in ipairs(changes or {}) do
+        local entry,name=change[1],change[2]
+        if entry.eagleConversion or name==Eagle.id then
+            if not entry.eagleConversion or #changes~=1 then return 'Apply the Eagle conversion separately.' end
+            local d=vehData(vehID)
+            local tree,why=Eagle.change(d,name)
+            if not tree then return why end
+            local blocked=Eagle.validateTree(vehID,d,tree)
+            if blocked then return blocked end
+        end
+        if entry.vanillaConversion or (type(name)=='string' and name:match('^rp_vanilla_') and not name:match('_heavy$')) then
+            if not entry.vanillaConversion or #changes~=1 then return 'Apply the engine conversion separately.' end
+            local tree,why=Vanilla.change(vehData(vehID),entry,name)
+            if not tree then return why end
+        end
+        local info=catalog.parts[name]
+        if info and info.generic then
+            if info.kind=='engine' and #changes~=1 then
+                return 'Apply the engine stage separately so its torque can be checked.'
+            end
+            local d=vehData(vehID)
+            local model=d and (d.config.model or d.vdata.model)
+            local node=d and d.config.partsTree
+            local path=entry.path or {}
+            for _,slot in ipairs(path) do node=node and node.children and node.children[slot] end
+            local fitted=node and node.chosenPartName
+            local fittedInfo=catalog.parts[fitted]
+            local source=fittedInfo and fittedInfo.generic and fittedInfo.stockPart or fitted
+            if model~=info.model or source~=info.stockPart or path[#path]~=info.slotType then
+                return 'This stage does not match the fitted source part.'
+            end
+        end
+        local problem=U.genericProblem(vehID,name)
+        if problem then return problem end
+    end
+end
+
 --- Build the same tree for a preview without fitting parts or changing history.
-U.previewTree=function(vehID,changes)
+U.previewTree=function(vehID,changes,startTree)
+ local problem=U.changeProblem(vehID,changes);if problem then return nil,problem end
  local d=vehData(vehID);if not d then return nil,'Car unavailable.'end
- local tree=d.config.partsTree;local model=d.config.model or d.vdata.model
+ local tree=startTree or d.config.partsTree;local model=d.config.model or d.vdata.model
  for _,c in ipairs(changes or {})do
   if c[1].bodyStage then tree=bodyAdapter(d).applyTree(tree,catalog,model,c[2])
+  elseif c[1].eagleConversion then tree=Eagle.change(d,c[2])
+  elseif c[1].vanillaConversion then tree=Vanilla.change(d,c[1],c[2])
   elseif c[1].group=='conversion'then
    if #changes~=1 then return nil,'Preview engine conversions separately.'end
    tree=Conversions.change(tree,c[1].path,c[2],model,d.config.vars)
@@ -790,11 +1015,14 @@ U.previewTree=function(vehID,changes)
   if not tree then return nil,'Incompatible draft tree.'end
   if c[1].slot=='camso_tuning_parameters'then tree=require('ge/extensions/raceprep/weight').carry(d.config.partsTree,tree,catalog,model)end
  end
+ local denied=Eagle.validateTree(vehID,d,tree) or PackageShop.checkTree(vehID,d,tree)
+ if denied then return nil,denied end
  return tree
 end
 
 --- several slots at once, one rebuild: changes = {{entry, partName}, ...}
 U.applyMany = function(vehID, changes, label, before)
+    local problem=U.changeProblem(vehID,changes);if problem then return false,problem end
     local d = vehData(vehID)
     local pm = extensions and extensions.core_vehicle_partmgmt
     if not d or not pm or not pm.setPartsTreeConfig or #changes == 0 then return false end
@@ -810,6 +1038,12 @@ U.applyMany = function(vehID, changes, label, before)
     for _, c in ipairs(changes) do
         if c[1].bodyStage then
             local W=bodyAdapter(d);tree=W.applyTree(tree,catalog,model,c[2]);local stage=W.find(c[2]);if W.VAR then vars=vars or copyTree(d.config.vars or {});vars[W.VAR]=stage.scale end
+        elseif c[1].eagleConversion then
+            tree=Eagle.change(d,c[2])
+            if not tree then return false end
+        elseif c[1].vanillaConversion then
+            tree=Vanilla.change(d,c[1],c[2])
+            if not tree then return false,'Incompatible conversion.' end
         elseif c[1].group=='conversion' then
             local why
             tree,why,vars,restoreVars=Conversions.change(tree,c[1].path,c[2],model,d.config.vars)
@@ -838,6 +1072,8 @@ U.applyMany = function(vehID, changes, label, before)
             tree = require("ge/extensions/raceprep/weight").carry(d.config.partsTree, tree, catalog, model)
         end
     end
+    local denied=Eagle.validateTree(vehID,d,tree) or PackageShop.checkTree(vehID,d,tree)
+    if denied then return false,denied end
     table.insert(U.history, { vehID = vehID, tree = copyTree(d.config.partsTree), vars = restoreVars or copyTree(d.config.vars or {}), label = label, diffs = diffSnapshot })
     while #U.history > 20 do table.remove(U.history, 1) end
     U.lastChange = { vehID = vehID, label = label, before = before and { class = before.class, pi = before.pi } or nil }
@@ -873,6 +1109,10 @@ end
 local UpgradeRules = require("ge/extensions/raceprep/upgradeRules")
 U.ruleItem = function(model, engine, name, group)
     if not name or name == "" then return nil end
+    if name==Eagle.id then return {kind='engineConversion',title='Eagle V8 conversion'} end
+    local vr=Vanilla.recipes[model]
+    if vr and name==vr.id then return {kind="engineConversion",title="Performance conversion"} end
+    if vr and name==vr.id..'_heavy' then return {kind="engine",rank=2,title="Heavy-duty donor internals"} end
     local conversion = model and Conversions.option(model, name)
     if conversion then return not conversion.stock and { kind = "engineConversion", title = conversion.title } or nil end
     local dt = model and DrivetrainConversions.option(model, name)
@@ -962,6 +1202,7 @@ U.apply = function(vehID, entry, partName, before)
     for _, o in ipairs(entry.options or {}) do
         if o.name == partName and o.unsafe then return false, o.unsafe end
     end
+    local problem=U.changeProblem(vehID,{{entry,partName}});if problem then return false,problem end
     local newTree = U.changedTree(d.config.partsTree, entry.path, partName)
     if not newTree then return false end
     -- aero kits and the body holder share a slot: keep the fitted body stage

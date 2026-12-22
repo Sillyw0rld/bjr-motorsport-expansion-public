@@ -1,6 +1,7 @@
 {
   "rp_native_tyre_ccc7a36ea586b5a1_stock_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "205 mm Stock (Sport) Front tyres",
       "value": 250
@@ -239,6 +240,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_stock_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Stock (Sport) Front tyres",
       "value": 250
@@ -477,6 +479,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_stock_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Stock (Sport) Front tyres",
       "value": 250
@@ -715,6 +718,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "205 mm Sport Front tyres",
       "value": 250
@@ -953,6 +957,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_sport_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Sport Front tyres",
       "value": 250
@@ -1188,6 +1193,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Sport Front tyres",
       "value": 250
@@ -1426,6 +1432,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Sport Front tyres",
       "value": 250
@@ -1664,6 +1671,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_semi_slick_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "205 mm Semi-slick Front tyres",
       "value": 250
@@ -1903,6 +1911,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_semi_slick_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Semi-slick Front tyres",
       "value": 250
@@ -2141,6 +2150,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_semi_slick_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Semi-slick Front tyres",
       "value": 250
@@ -2380,6 +2390,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_semi_slick_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Semi-slick Front tyres",
       "value": 250
@@ -2619,6 +2630,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_supersoft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "205 mm Race slick (Super Soft) Front tyres",
       "value": 250
@@ -2858,6 +2870,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_supersoft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Super Soft) Front tyres",
       "value": 250
@@ -3096,6 +3109,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_supersoft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Super Soft) Front tyres",
       "value": 250
@@ -3335,6 +3349,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_supersoft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Super Soft) Front tyres",
       "value": 250
@@ -3574,6 +3589,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_soft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "205 mm Race slick (Soft) Front tyres",
       "value": 250
@@ -3813,6 +3829,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_soft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Soft) Front tyres",
       "value": 250
@@ -4051,6 +4068,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_soft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Soft) Front tyres",
       "value": 250
@@ -4290,6 +4308,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_soft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Soft) Front tyres",
       "value": 250
@@ -4529,6 +4548,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_medium_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "205 mm Race slick (Medium) Front tyres",
       "value": 250
@@ -4768,6 +4788,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_medium_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Medium) Front tyres",
       "value": 250
@@ -5006,6 +5027,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_medium_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Medium) Front tyres",
       "value": 250
@@ -5245,6 +5267,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_medium_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Medium) Front tyres",
       "value": 250
@@ -5484,6 +5507,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_hard_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "205 mm Race slick (Hard) Front tyres",
       "value": 250
@@ -5723,6 +5747,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_hard_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Hard) Front tyres",
       "value": 250
@@ -5961,6 +5986,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_hard_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Hard) Front tyres",
       "value": 250
@@ -6200,6 +6226,7 @@
   },
   "rp_native_tyre_ccc7a36ea586b5a1_race_hard_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Hard) Front tyres",
       "value": 250
@@ -6439,6 +6466,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_stock_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Stock (Sport) Rear tyres",
       "value": 280
@@ -6677,6 +6705,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_stock_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Stock (Sport) Rear tyres",
       "value": 280
@@ -6915,6 +6944,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_stock_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "335 mm Stock (Sport) Rear tyres",
       "value": 280
@@ -7153,6 +7183,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Sport Rear tyres",
       "value": 280
@@ -7391,6 +7422,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_sport_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Sport Rear tyres",
       "value": 280
@@ -7626,6 +7658,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Sport Rear tyres",
       "value": 280
@@ -7864,6 +7897,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "335 mm Sport Rear tyres",
       "value": 280
@@ -8102,6 +8136,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_semi_slick_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Semi-slick Rear tyres",
       "value": 280
@@ -8341,6 +8376,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_semi_slick_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Semi-slick Rear tyres",
       "value": 280
@@ -8579,6 +8615,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_semi_slick_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Semi-slick Rear tyres",
       "value": 280
@@ -8818,6 +8855,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_semi_slick_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "335 mm Semi-slick Rear tyres",
       "value": 280
@@ -9057,6 +9095,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_supersoft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Race slick (Super Soft) Rear tyres",
       "value": 280
@@ -9296,6 +9335,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_supersoft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Race slick (Super Soft) Rear tyres",
       "value": 280
@@ -9534,6 +9574,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_supersoft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Race slick (Super Soft) Rear tyres",
       "value": 280
@@ -9773,6 +9814,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_supersoft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "335 mm Race slick (Super Soft) Rear tyres",
       "value": 280
@@ -10012,6 +10054,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_soft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Race slick (Soft) Rear tyres",
       "value": 280
@@ -10251,6 +10294,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_soft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Race slick (Soft) Rear tyres",
       "value": 280
@@ -10489,6 +10533,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_soft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Race slick (Soft) Rear tyres",
       "value": 280
@@ -10728,6 +10773,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_soft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "335 mm Race slick (Soft) Rear tyres",
       "value": 280
@@ -10967,6 +11013,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_medium_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Race slick (Medium) Rear tyres",
       "value": 280
@@ -11206,6 +11253,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_medium_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Race slick (Medium) Rear tyres",
       "value": 280
@@ -11444,6 +11492,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_medium_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Race slick (Medium) Rear tyres",
       "value": 280
@@ -11683,6 +11732,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_medium_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "335 mm Race slick (Medium) Rear tyres",
       "value": 280
@@ -11922,6 +11972,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_hard_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Race slick (Hard) Rear tyres",
       "value": 280
@@ -12161,6 +12212,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_hard_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Race slick (Hard) Rear tyres",
       "value": 280
@@ -12399,6 +12451,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_hard_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Race slick (Hard) Rear tyres",
       "value": 280
@@ -12638,6 +12691,7 @@
   },
   "rp_native_tyre_b87911b4a9799963_race_hard_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "335 mm Race slick (Hard) Rear tyres",
       "value": 280
@@ -12877,6 +12931,7 @@
   },
   "rp_native_tyre_052221d823a878f4_stock_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "195 mm Stock (Sport) Front tyres",
       "value": 190
@@ -13115,6 +13170,7 @@
   },
   "rp_native_tyre_052221d823a878f4_stock_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "235 mm Stock (Sport) Front tyres",
       "value": 190
@@ -13353,6 +13409,7 @@
   },
   "rp_native_tyre_052221d823a878f4_stock_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Stock (Sport) Front tyres",
       "value": 190
@@ -13591,6 +13648,7 @@
   },
   "rp_native_tyre_052221d823a878f4_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "195 mm Sport Front tyres",
       "value": 190
@@ -13829,6 +13887,7 @@
   },
   "rp_native_tyre_052221d823a878f4_sport_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "215 mm Sport Front tyres",
       "value": 190
@@ -14064,6 +14123,7 @@
   },
   "rp_native_tyre_052221d823a878f4_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "235 mm Sport Front tyres",
       "value": 190
@@ -14302,6 +14362,7 @@
   },
   "rp_native_tyre_052221d823a878f4_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Sport Front tyres",
       "value": 190
@@ -14540,6 +14601,7 @@
   },
   "rp_native_tyre_052221d823a878f4_semi_slick_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "195 mm Semi-slick Front tyres",
       "value": 190
@@ -14779,6 +14841,7 @@
   },
   "rp_native_tyre_052221d823a878f4_semi_slick_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "215 mm Semi-slick Front tyres",
       "value": 190
@@ -15017,6 +15080,7 @@
   },
   "rp_native_tyre_052221d823a878f4_semi_slick_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "235 mm Semi-slick Front tyres",
       "value": 190
@@ -15256,6 +15320,7 @@
   },
   "rp_native_tyre_052221d823a878f4_semi_slick_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Semi-slick Front tyres",
       "value": 190
@@ -15495,6 +15560,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_supersoft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "195 mm Race slick (Super Soft) Front tyres",
       "value": 190
@@ -15734,6 +15800,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_supersoft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "215 mm Race slick (Super Soft) Front tyres",
       "value": 190
@@ -15972,6 +16039,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_supersoft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "235 mm Race slick (Super Soft) Front tyres",
       "value": 190
@@ -16211,6 +16279,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_supersoft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Race slick (Super Soft) Front tyres",
       "value": 190
@@ -16450,6 +16519,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_soft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "195 mm Race slick (Soft) Front tyres",
       "value": 190
@@ -16689,6 +16759,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_soft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "215 mm Race slick (Soft) Front tyres",
       "value": 190
@@ -16927,6 +16998,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_soft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "235 mm Race slick (Soft) Front tyres",
       "value": 190
@@ -17166,6 +17238,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_soft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Race slick (Soft) Front tyres",
       "value": 190
@@ -17405,6 +17478,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_medium_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "195 mm Race slick (Medium) Front tyres",
       "value": 190
@@ -17644,6 +17718,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_medium_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "215 mm Race slick (Medium) Front tyres",
       "value": 190
@@ -17882,6 +17957,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_medium_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "235 mm Race slick (Medium) Front tyres",
       "value": 190
@@ -18121,6 +18197,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_medium_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Race slick (Medium) Front tyres",
       "value": 190
@@ -18360,6 +18437,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_hard_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "195 mm Race slick (Hard) Front tyres",
       "value": 190
@@ -18599,6 +18677,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_hard_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "215 mm Race slick (Hard) Front tyres",
       "value": 190
@@ -18837,6 +18916,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_hard_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "235 mm Race slick (Hard) Front tyres",
       "value": 190
@@ -19076,6 +19156,7 @@
   },
   "rp_native_tyre_052221d823a878f4_race_hard_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Race slick (Hard) Front tyres",
       "value": 190
@@ -19315,6 +19396,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_stock_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Stock (Sport) Rear tyres",
       "value": 220
@@ -19553,6 +19635,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_stock_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Stock (Sport) Rear tyres",
       "value": 220
@@ -19791,6 +19874,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_stock_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Stock (Sport) Rear tyres",
       "value": 220
@@ -20029,6 +20113,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Sport Rear tyres",
       "value": 220
@@ -20267,6 +20352,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_sport_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Sport Rear tyres",
       "value": 220
@@ -20502,6 +20588,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Sport Rear tyres",
       "value": 220
@@ -20740,6 +20827,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Sport Rear tyres",
       "value": 220
@@ -20978,6 +21066,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_semi_slick_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Semi-slick Rear tyres",
       "value": 220
@@ -21217,6 +21306,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_semi_slick_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Semi-slick Rear tyres",
       "value": 220
@@ -21455,6 +21545,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_semi_slick_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Semi-slick Rear tyres",
       "value": 220
@@ -21694,6 +21785,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_semi_slick_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Semi-slick Rear tyres",
       "value": 220
@@ -21933,6 +22025,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_supersoft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Super Soft) Rear tyres",
       "value": 220
@@ -22172,6 +22265,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_supersoft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Super Soft) Rear tyres",
       "value": 220
@@ -22410,6 +22504,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_supersoft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Super Soft) Rear tyres",
       "value": 220
@@ -22649,6 +22744,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_supersoft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Race slick (Super Soft) Rear tyres",
       "value": 220
@@ -22888,6 +22984,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_soft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Soft) Rear tyres",
       "value": 220
@@ -23127,6 +23224,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_soft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Soft) Rear tyres",
       "value": 220
@@ -23365,6 +23463,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_soft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Soft) Rear tyres",
       "value": 220
@@ -23604,6 +23703,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_soft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Race slick (Soft) Rear tyres",
       "value": 220
@@ -23843,6 +23943,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_medium_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Medium) Rear tyres",
       "value": 220
@@ -24082,6 +24183,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_medium_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Medium) Rear tyres",
       "value": 220
@@ -24320,6 +24422,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_medium_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Medium) Rear tyres",
       "value": 220
@@ -24559,6 +24662,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_medium_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Race slick (Medium) Rear tyres",
       "value": 220
@@ -24798,6 +24902,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_hard_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Hard) Rear tyres",
       "value": 220
@@ -25037,6 +25142,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_hard_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Hard) Rear tyres",
       "value": 220
@@ -25275,6 +25381,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_hard_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Hard) Rear tyres",
       "value": 220
@@ -25514,6 +25621,7 @@
   },
   "rp_native_tyre_1e7e13627767ab5e_race_hard_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Race slick (Hard) Rear tyres",
       "value": 220
@@ -25753,6 +25861,7 @@
   },
   "rp_native_tyre_55398817dfffa003_stock_race_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Stock (Race slick) Front tyres",
       "value": 375
@@ -25991,6 +26100,7 @@
   },
   "rp_native_tyre_55398817dfffa003_stock_race_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Stock (Race slick) Front tyres",
       "value": 375
@@ -26229,6 +26339,7 @@
   },
   "rp_native_tyre_55398817dfffa003_stock_race_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Stock (Race slick) Front tyres",
       "value": 375
@@ -26467,6 +26578,7 @@
   },
   "rp_native_tyre_55398817dfffa003_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Sport Front tyres",
       "value": 375
@@ -26706,6 +26818,7 @@
   },
   "rp_native_tyre_55398817dfffa003_sport_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Sport Front tyres",
       "value": 375
@@ -26944,6 +27057,7 @@
   },
   "rp_native_tyre_55398817dfffa003_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Sport Front tyres",
       "value": 375
@@ -27183,6 +27297,7 @@
   },
   "rp_native_tyre_55398817dfffa003_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Sport Front tyres",
       "value": 375
@@ -27422,6 +27537,7 @@
   },
   "rp_native_tyre_55398817dfffa003_semi_slick_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Semi-slick Front tyres",
       "value": 375
@@ -27661,6 +27777,7 @@
   },
   "rp_native_tyre_55398817dfffa003_semi_slick_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Semi-slick Front tyres",
       "value": 375
@@ -27899,6 +28016,7 @@
   },
   "rp_native_tyre_55398817dfffa003_semi_slick_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Semi-slick Front tyres",
       "value": 375
@@ -28138,6 +28256,7 @@
   },
   "rp_native_tyre_55398817dfffa003_semi_slick_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Semi-slick Front tyres",
       "value": 375
@@ -28377,6 +28496,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_supersoft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Super Soft) Front tyres",
       "value": 375
@@ -28616,6 +28736,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_supersoft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Super Soft) Front tyres",
       "value": 375
@@ -28854,6 +28975,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_supersoft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Super Soft) Front tyres",
       "value": 375
@@ -29093,6 +29215,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_supersoft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Race slick (Super Soft) Front tyres",
       "value": 375
@@ -29332,6 +29455,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_soft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Soft) Front tyres",
       "value": 375
@@ -29571,6 +29695,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_soft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Soft) Front tyres",
       "value": 375
@@ -29809,6 +29934,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_soft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Soft) Front tyres",
       "value": 375
@@ -30048,6 +30174,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_soft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Race slick (Soft) Front tyres",
       "value": 375
@@ -30287,6 +30414,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_medium_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Medium) Front tyres",
       "value": 375
@@ -30525,6 +30653,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_medium_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Medium) Front tyres",
       "value": 375
@@ -30760,6 +30889,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_medium_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Medium) Front tyres",
       "value": 375
@@ -30998,6 +31128,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_medium_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Race slick (Medium) Front tyres",
       "value": 375
@@ -31236,6 +31367,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_hard_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "225 mm Race slick (Hard) Front tyres",
       "value": 375
@@ -31475,6 +31607,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_hard_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "245 mm Race slick (Hard) Front tyres",
       "value": 375
@@ -31713,6 +31846,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_hard_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "265 mm Race slick (Hard) Front tyres",
       "value": 375
@@ -31952,6 +32086,7 @@
   },
   "rp_native_tyre_55398817dfffa003_race_hard_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "285 mm Race slick (Hard) Front tyres",
       "value": 375
@@ -32191,6 +32326,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_stock_race_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Stock (Race slick) Rear tyres",
       "value": 480
@@ -32429,6 +32565,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_stock_race_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Stock (Race slick) Rear tyres",
       "value": 480
@@ -32667,6 +32804,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_stock_race_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Stock (Race slick) Rear tyres",
       "value": 480
@@ -32905,6 +33043,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_sport_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Sport Rear tyres",
       "value": 480
@@ -33144,6 +33283,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_sport_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Sport Rear tyres",
       "value": 480
@@ -33382,6 +33522,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_sport_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Sport Rear tyres",
       "value": 480
@@ -33621,6 +33762,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_sport_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Sport Rear tyres",
       "value": 480
@@ -33860,6 +34002,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_semi_slick_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Semi-slick Rear tyres",
       "value": 480
@@ -34099,6 +34242,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_semi_slick_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Semi-slick Rear tyres",
       "value": 480
@@ -34337,6 +34481,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_semi_slick_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Semi-slick Rear tyres",
       "value": 480
@@ -34576,6 +34721,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_semi_slick_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Semi-slick Rear tyres",
       "value": 480
@@ -34815,6 +34961,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_supersoft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Race slick (Super Soft) Rear tyres",
       "value": 480
@@ -35054,6 +35201,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_supersoft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Race slick (Super Soft) Rear tyres",
       "value": 480
@@ -35292,6 +35440,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_supersoft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Race slick (Super Soft) Rear tyres",
       "value": 480
@@ -35531,6 +35680,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_supersoft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Race slick (Super Soft) Rear tyres",
       "value": 480
@@ -35770,6 +35920,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_soft_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Race slick (Soft) Rear tyres",
       "value": 480
@@ -36009,6 +36160,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_soft_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Race slick (Soft) Rear tyres",
       "value": 480
@@ -36247,6 +36399,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_soft_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Race slick (Soft) Rear tyres",
       "value": 480
@@ -36486,6 +36639,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_soft_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Race slick (Soft) Rear tyres",
       "value": 480
@@ -36725,6 +36879,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_medium_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Race slick (Medium) Rear tyres",
       "value": 480
@@ -36963,6 +37118,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_medium_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Race slick (Medium) Rear tyres",
       "value": 480
@@ -37198,6 +37354,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_medium_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Race slick (Medium) Rear tyres",
       "value": 480
@@ -37436,6 +37593,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_medium_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Race slick (Medium) Rear tyres",
       "value": 480
@@ -37674,6 +37832,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_hard_m20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "255 mm Race slick (Hard) Rear tyres",
       "value": 480
@@ -37913,6 +38072,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_hard_0": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "275 mm Race slick (Hard) Rear tyres",
       "value": 480
@@ -38151,6 +38311,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_hard_p20": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "295 mm Race slick (Hard) Rear tyres",
       "value": 480
@@ -38390,6 +38551,7 @@
   },
   "rp_native_tyre_55cc9194a5842626_race_hard_p40": {
     "information": {
+      "isAuxiliary": true,
       "authors": "BeamNG",
       "name": "315 mm Race slick (Hard) Rear tyres",
       "value": 480

@@ -13,6 +13,7 @@ local defs={
  {'car_wheel_F','wheel_stock','Front wheels',true},
  {'tire_F_16x7','tire_stock','Front tyres',true},
  {'car_wing_R','','Rear wing',false},
+ {'vivace_speedlimit','vivace_speedlimit_250','Speed Limiter',true},
  {'car_abs','','ABS controller',false},
  {'car_swing_arm_R','arm_stock','Rear suspension arm',true},
 }
@@ -20,6 +21,7 @@ local choices={car_engine={'engine_stock','engine_v8'},car_transmission={'gear_s
  car_differential_R={'diff_open','diff_lsd'},car_spring_F={'spring_stock','spring_race'},
  car_brake_F={'brake_stock','brake_race'},car_wheel_F={'wheel_stock','wheel_wide'},
  tire_F_16x7={'tire_stock','tire_race'},car_wing_R={'wing_sport','wing_race'},
+ vivace_speedlimit={'vivace_speedlimit_250','vivace_speedlimit_off'},
  car_abs={'abs_factory'},car_swing_arm_R={'arm_stock','arm_heavy'}}
 local tree={chosenPartName='car',children={}}
 local slots={}
@@ -38,6 +40,12 @@ local bySlot={} for _,row in ipairs(rows) do bySlot[row.slot]=row end
 for _,slot in ipairs({'car_engine','car_transmission','car_differential_R','car_spring_F','car_brake_F','car_wheel_F','tire_F_16x7','car_wing_R'}) do
  assert(bySlot[slot] and #bySlot[slot].options>=2,'Missing factory choices: '..slot)
 end
+local limiter=bySlot.vivace_speedlimit
+assert(limiter and limiter.group=='engine','Missing native factory speed limiter in Engine')
+assert(#limiter.options==2 and limiter.current=='vivace_speedlimit_250')
+local offered={}
+for _,o in ipairs(limiter.options) do offered[o.name]=true end
+assert(offered.vivace_speedlimit_off and offered.vivace_speedlimit_250 and not offered[''],'Use compatible parts for the core limiter slot')
 assert(bySlot.car_wing_R.group=='aero' and bySlot.car_wing_R.options[1].name=='','Real wing slot supports None')
 assert(not bySlot.car_swing_arm_R or bySlot.car_swing_arm_R.group~='aero','Swing arm is not a wing')
 assert(not bySlot.car_abs,'No new ABS upgrade category is invented')
@@ -54,6 +62,18 @@ d.config.partsTree=applied
 d.config.partsTree.children.car_wing_R.chosenPartName='wing_race'
 assert(rules.violation(1,{aero=false}),'Native factory wing changes obey stock-aero race rules')
 assert(rules.groupOf('car_wing_R')==nil,'Automation/default grouping path stays unchanged')
+assert(rules.groupOf('vivace_speedlimit',false)==nil,'Leave Automation slots unchanged')
+assert(rules.groupOf('car_speedlimit_light',true)==nil,'Do not expose ancillary slots')
+assert(not rules.violation(1,{parts={engine='stock'}}))
+assert(U.apply(1,limiter,'vivace_speedlimit_off',{pi=704,class='S'}))
+d.config.partsTree=applied
+assert(applied.children.vivace_speedlimit.chosenPartName=='vivace_speedlimit_off')
+assert(rules.factoryPart(1,'vivace_speedlimit')=='vivace_speedlimit_250')
+assert(rules.violation(1,{parts={engine='stock'}}),'Factory engine restrictions include the changed speed limiter')
+assert(U.undo(1))
+d.config.partsTree=applied
+assert(applied.children.vivace_speedlimit.chosenPartName=='vivace_speedlimit_250')
+assert(not rules.violation(1,{parts={engine='stock'}}))
 -- EVs use the same real chassis/brake/tyre compatibility path.
 d.vdata.powertrain={{type='electricMotor'}}
 local ev=U.list(1,function(slot) return choices[slot.name] or {} end)

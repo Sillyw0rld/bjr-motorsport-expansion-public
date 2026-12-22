@@ -145,24 +145,69 @@ function M.applySpec(engine,spec)
     engine.torqueThrottleMap,engine.frictionTorqueTable=proxyMaps,proxyFriction
     return true
 end
+local function refreshNativePower(engine,updateThrottle)
+    local data=engine:getTorqueData()
+    engine.torqueData=data
+    engine.maxPower,engine.maxTorque=data.maxPower,data.maxTorque
+    -- BeamNG uses this watt value to map idle and partial throttle.
+    if updateThrottle and engine.maxPowerThrottleMap and data.maxPower then
+        engine.maxPowerThrottleMap=data.maxPower*735.499
+    end
+end
+-- Vehicle onReset runs before powertrain.reset in BeamNG 0.41. The
+-- combustion engine keeps its torque map but reads the two losses again
+-- and caches the resulting power inside reset. Give just this device a
+-- private copy for that call, leaving the vehicle's part data untouched.
+local function bindNativeReset(engine,base)
+    local reset=engine.reset
+    if type(reset)~='function' or base.bound then return end
+    base.bound=true
+    engine.reset=function(self,data,...)
+        local scale=base.scale
+        if self==engine and scale~=1 and type(data)=='table' then
+            local config={}
+            for key,value in pairs(data) do config[key]=value end
+            config.friction=(data.friction or 0)*scale
+            config.dynamicFriction=(data.dynamicFriction or 0)*scale
+            -- The odometer and part damage are restored after reset.
+            base.refresh=true
+            return reset(self,config,...)
+        end
+        return reset(self,data,...)
+    end
+end
 function M.applyNativeScale(engine,scale)
     modules()
     if engine.type~='combustionEngine' then return false end
     assert(type(scale)=='number' and scale==scale and scale>0 and scale<1000,'Invalid native engine scale')
     local base=engine._raceprepNativeBase
     if not base then
-        base={curve=clone(engine.torqueCurve),friction=engine.friction,dynamicFriction=engine.dynamicFriction}
+        base={curve=clone(engine.torqueCurve),friction=engine.friction,dynamicFriction=engine.dynamicFriction,
+            initialFriction=engine.initialFriction}
         engine._raceprepNativeBase=base
     end
+    local wasScaled=base.scale and base.scale~=1
+    base.scale=scale
+    base.refresh=nil
+    if scale~=1 then bindNativeReset(engine,base) end
+    if base.initialFriction then engine.initialFriction=base.initialFriction*scale end
     engine.torqueCurve=clone(base.curve);engine.friction=base.friction;engine.dynamicFriction=base.dynamicFriction
     for rpm,t in pairs(base.curve) do engine.torqueCurve[rpm]=t*scale end
     engine.friction=base.friction*scale;engine.dynamicFriction=base.dynamicFriction*scale
-    engine.torqueData=engine:getTorqueData();engine.maxPower=engine.torqueData.maxPower;engine.maxTorque=engine.torqueData.maxTorque
+    refreshNativePower(engine,scale~=1 or wasScaled)
     return true
 end
 function M.applyNativeScales(scales)
     for _,engine in pairs(powertrain.getDevicesByCategory('engine') or {}) do
         if scales[engine.name] then M.applyNativeScale(engine,scales[engine.name]) end
+    end
+end
+-- Travel can restore the odometer several frames after the reset.
+-- Coalesce both requests in updateGFX without scaling the curve again.
+function M.nativeConditionsRestored()
+    for _,engine in pairs(powertrain.getDevicesByCategory('engine') or {}) do
+        local native=engine._raceprepNativeBase
+        if native and native.scale~=1 then native.refresh=true end
     end
 end
 function M.apply()
@@ -208,6 +253,11 @@ function M.updateGFX(dt)
     if not Effects then return end
     local devices=powertrain.getDevicesByCategory('engine') or {}
     for _,engine in pairs(devices) do
+        local native=engine._raceprepNativeBase
+        if native and native.refresh then
+            native.refresh=nil
+            refreshNativePower(engine,true)
+        end
         local spec=engine.raceprepEngineSpec
         if spec then
             local rpm=(engine.outputAV1 or 0)*30/math.pi

@@ -18,3 +18,9 @@ assert(next(B.vars('sbr','My tune'))==nil,'a player config: its own boost does n
 assert(B.vars('sbr','My tune','hillclimb')['$wastegateStart']==24,'saved setup: boost of the factory config it came from')
 assert(next(B.vars('hawk_fm5','6024e'))==nil,'unknown config: no vars')
 print('PASS: rating copy keeps the factory boost and rev limit only')
+
+core_vehicles=nil
+B._reset()
+local rig=B.vars('sbr','n61_A_3',nil,'hillclimb')
+assert(rig['$wastegateStart']==24 and rig['$revLimiterRPM']==8000 and rig['$camber_FR']==nil,
+ 'the standalone console and a renamed verified pilot keep the official boost and limiter')
