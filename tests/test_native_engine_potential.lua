@@ -25,5 +25,7 @@ assert(not ref.nativeMax and #calls==1,'stock presets remain stock')
 calls={};stock.activeParts['/body/engine/engine/engine_mount/race_mount']='race_mount';stock.activePartsData={race_mount={information={name='Race Engine Mount'}}}
 ref=N.reference(1,{model='car',config='factory'},cfg,stock)
 assert(not ref.nativeMax and #calls==1,'non-power changes never enable maximum boost')
+local eagle=copy(base);eagle.rpEagleActive="verified";calls={}
+assert(not N.reference(1,{model="bastion",config="sport_M"},cfg,eagle) and #calls==0,"compiled factory power for an active donor")
 info=nil;assert(N.reference(1,{model='car',config='factory'},cfg,current)==nil)
 print('PASS: private native factory/max-boost references, correct tier, unmodified applied tuning, stock/non-power exclusions and electric/unknown exclusion')

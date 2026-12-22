@@ -9,6 +9,15 @@ function M.build(i,vd,live,vars,upgradeCatalog)
         downforceModel=vd.downforceModel,dragModel=vd.dragModel,raceprepPower=vd.raceprepPower,raceprepAero=vd.raceprepAero}
     data.model=i.model
     data.engineSpec=require('common/raceprep/engineSelection').spec(i.model,vd.activeParts,vars or {},vd)
+    if data.engineSpec and vd.rpParityStage then
+        data.engineSpec.nativeTorqueLimit=require('common/raceprep/nativePackages').torqueLimit(vd)
+        data.engineSpec.nativePackageStep=vd.rpParityECU
+        if vd.rpParityECU and not vd.rpParityDevice then
+            data.engineSpec.nativeStageClass=require('ge/extensions/raceprep/nativeStageFits').stockClass(
+                i.model,i.config,vd.activeParts,i.savedFrom)
+        end
+        data.engineSpec.nativeParityTurbo=vd.rpParityTurbo
+    end
     for cid,n in pairs(vd.nodes) do data.nodes[cid]={nodeWeight=n.nodeWeight,pos=n.pos} end
     -- formula v6: springs and sway bars of the fitted parts at their default
     -- settings (this bundle was compiled with no tuning vars: tuning never

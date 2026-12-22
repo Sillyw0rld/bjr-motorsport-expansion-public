@@ -5,6 +5,9 @@
 // numerical gains stay in the car-specific option labels and performance panel.
 const RacePrepWorkshop = (() => {
   const guides={
+    structureBody:['Body structure','body','These stages lighten the selected structure. The car’s total weight and balance are read after fitting.','Choose a stage, then use Apply. The result depends on which structure this car’s part contains.'],
+    nativeEngine:['Engine stages','piston','These stages change this source engine’s torque curve. Compare the fitted dyno across the rpm range you use.','Apply an engine stage separately. Choices need sufficient torque headroom on the fitted car.'],
+    nativeBrakes:['Brake torque stages','brakes','Raises maximum braking torque with this source hardware. Tyre grip can limit the stopping-distance gain.','Choose a stage, then use Apply. The source cooling and pad choices are retained.'],
     engine:['Engine packages','piston','Combines supported engine upgrades into a matched package. The fitted parts determine the torque curve and available tuning.','Check the dyno for where torque is gained, not just the peak. Packages fit immediately; individual parts wait for Apply upgrades.'],
     conversion:['Engine conversion','engine','Fits the selected donor’s torque curve, rotational inertia and engine-block mass. A heavier or larger engine can change balance and eligibility.','Only supported donors are offered; Automation bay dimensions screen block size and orientation (accessory clearance is not verified). Apply the conversion separately, then choose upgrades for the new engine. The original engine visuals and sound remain.'],
     turbo:['Turbocharger','turbo','Exhaust energy drives a compressor to raise intake pressure. Boost can increase torque, but response depends on turbo layout, engine speed and load.','Use the selected part’s actual gain and boost limits. Where fitted, Race boost controls keep their maximum-rated PI even when detuned. More boost also increases engine load.'],
@@ -22,12 +25,14 @@ const RacePrepWorkshop = (() => {
     width:['Tyre width','tyre','Changes the selected axle’s tyre width relative to its original tyre. The option shows the resulting width in millimetres.','Wider does not guarantee better performance in every condition. Compare the applied car’s grip and balance; front and rear widths can be selected independently.'],
     brakes:['Brakes','brakes','Supported stages change brake torque, pads and cooling. Once stock brakes can reach the tyre’s grip limit, more torque alone may barely shorten a stop.','Compare braking distance and repeated-stop temperatures. A brake upgrade does not add ABS to a car that lacks it. Use bias to keep braking stable.'],
     suspension:['Suspension','springs','Springs, dampers and anti-roll bars control wheel travel and load transfer. Race parts unlock the matching tuning controls.','Stiffer is not always faster: bumps, kerbs and downforce loads matter. Change one area at a time and compare corner balance and tyre contact.'],
-    body:['Weight reduction','body','Reduces mass, improving the power-to-weight ratio and reducing the work needed to accelerate, brake and change direction.','Stages fit immediately. These stages distribute the reduction evenly to retain front/rear balance; PI follows the lower weight.'],
+    body:['Weight reduction','body','Reduces mass, improving the power-to-weight ratio and reducing the work needed to accelerate, brake and change direction.','Choose a stage and press Apply. The car sheds weight evenly to preserve its front and rear balance.'],
     aero:['Aerodynamics','aero','Downforce grows with speed and adds tyre load; the associated drag can reduce straight-line speed. Front/rear balance changes high-speed handling.','Kit values are shown at 200 km/h. Tune the fitted kit in Setup → Aero. Its rating remains at maximum downforce even when the sliders are lower.'],
     nitrous:['Nitrous system','nitrous','Supplies additional oxidiser and fuel when the supported system is active. Bottle capacity and activation determine how long the extra output lasts.','The steady-state dyno does not promise bottle-on output. Race rules can prohibit nitrous; use only the controls supported by this car.']
   };
   const get=key=>{const g=guides[key]||guides.engine;return {title:g[0],image:g[1],description:g[2],advice:g[3]};};
-  function shop(type,group){
+  function shop(type,group,selected){
+    const generic={body:'structureBody',engine:'nativeEngine',brake:'nativeBrakes'}[selected?.genericKind];
+    if(generic)return get(generic);
     if(type?.kind==='width')return get('width');
     if(type?.kind==='compound')return get('tyres');
     if(type?.kind==='body')return get('body');
@@ -182,7 +187,11 @@ mod.directive('bjVehicleLine',function(raceprepBadges){
   }};
 });
 // Consume BeamNG's native vehicleRadar stream; no second vehicle scan.
+// A car shows from a 20 m gap between the two cars' outlines and turns amber
+// from 7 m (were 13 m and 5 m: the owner found it showed cars a bit late,
+// 2026-12-21); red stays "almost touching". The stream reaches about 32 m.
 const RacePrepRadarFrame=data=>{
+ const RP_RADAR={range:20,close:7};
  const player=data?.objects?.[data.playerVehicleId];if(!player||!Number.isFinite(player.rotX))return null;
  const sectors=Array.from({length:8},(_,i)=>({index:i,level:0,label:['Front','Front right','Right','Rear right','Rear','Rear left','Left','Front left'][i]})),cars=[];
  const angle=-player.rotX,c=Math.cos(angle),sn=Math.sin(angle);
@@ -194,11 +203,11 @@ const RacePrepRadarFrame=data=>{
   // horizontal coordinate to keep sectors and radar dots in driver space.
   const dx=o.centerX-player.centerX,dy=o.centerY-player.centerY,x=-(dx*c-dy*sn),y=dx*sn+dy*c;
   const distance=Math.hypot(x,y),edge=Math.max(0,distance-Math.hypot(o.sizeX||0,o.sizeY||0)/2-Math.hypot(player.sizeX||0,player.sizeY||0)/2);
-  if(edge>13)continue;
+  if(edge>RP_RADAR.range)continue;
   const sector=Math.round((Math.atan2(x,-y)*180/Math.PI+360)/45)%8;
-  const level=Number.isFinite(o.proximityDistance)&&o.proximityDistance<=1.5?3:edge<=5?2:1;
+  const level=Number.isFinite(o.proximityDistance)&&o.proximityDistance<=1.5?3:edge<=RP_RADAR.close?2:1;
   sectors[sector].level=Math.max(sectors[sector].level,level);
-  if(cars.length<32)cars.push({x:Math.max(-39,Math.min(39,x*3)),y:Math.max(-39,Math.min(39,y*3)),level});
+  if(cars.length<32)cars.push({x:Math.max(-39,Math.min(39,x*39/RP_RADAR.range)),y:Math.max(-39,Math.min(39,y*39/RP_RADAR.range)),level});
  }
  return {sectors,cars,playerId:data.playerVehicleId};
 };
@@ -233,7 +242,26 @@ mod.component('bjRacePrep', {
     vm.headCarLabel=()=>{const c=vm.headCar();return c.name||vm.title(c.model)||'Your car';};
     vm.headOnFoot=()=>vm.state?.frontend==='ascension'?false:!vm.state?.car;
     vm.selectCar=invId=>{if(invId!=null&&typeof bngApi!=='undefined')bngApi.engineLua(`extensions.ascension.myCar("select",${JSON.stringify(invId)})`);};
+    vm.canFindFuel=()=>{
+      const car=vm.state?.myCar?.selected;
+      return vm.state?.frontend==='ascension' && car?.invId!=null && car.seated && car.spawned &&
+        Number.isFinite(car.fuelPct) && car.fuelPct>=0 && car.fuelPct<1;
+    };
+    vm.findFuel=()=>{
+      if(!vm.canFindFuel() || typeof bngApi==='undefined')return;
+      bngApi.engineLua(`extensions.ascension.myCar("routeFuel",${JSON.stringify(vm.state.myCar.selected.invId)})`);
+    };
     vm.serviceLabel=id=>({oil:'Oil',coolant:'Coolant',drivetrain:'Drivetrain',overhaul:'Engine overhaul'})[id]||id;
+    vm.serviceStatus=(s,condition)=>{
+      if(s.disabled)return s.reason||'Unavailable';
+      if(s.failed)return 'Failed';
+      if(s.state==='overdue')return 'Overdue';
+      if(s.state==='due')return 'Due';
+      if(s.state==='ok')return 'OK';
+      if(s.id==='overhaul')return condition?.worn?'Advised':'Optional';
+      if(s.id==='oilTopUp')return 'Optional';
+      return 'Unknown';
+    };
     // career wording follows the garage computer: Upgrade (singular) and the
     // stock Tuning screen, never BJR's "Upgrades"/"Setup" racing terms.
     vm.tabTitle=tab=>vm.state&&vm.state.frontend==='ascension'
@@ -303,7 +331,7 @@ mod.component('bjRacePrep', {
     };
     // BJR:ME's race HUD shows BJR's own race data (BJRaceHud, ~20/s); BJR's
     // race HUD is hidden (CSS only, the player's BJR settings are untouched)
-    vm.radarEnabled=false;vm.radar=null;vm.radarPosition='centre';vm.radarOpacity=75;vm.tyreStrategy=[];
+    vm.radarEnabled=false;vm.radar=null;vm.radarPosition='centre';vm.radarOpacity=75;vm.radarSize=175;vm.radarHeight=65;vm.tyreStrategy=[];
     let radarAt=0,radarNearbyAt=0,tyresAt=0,lastStreamAt=0,radarSubscribed=false;
     // Proximity radar: switched on once for everyone (owner 2026-12-05), then
     // each player's own choice. The window used to save "off" on first open, so
@@ -314,13 +342,23 @@ mod.component('bjRacePrep', {
       const display=JSON.parse(storage.getItem('raceprep.radarDisplay')||'null');
       if(['left','centre','right'].includes(display?.position))vm.radarPosition=display.position;
       if(Number.isFinite(display?.opacity))vm.radarOpacity=Math.max(30,Math.min(100,display.opacity));
+      // size and height came in 2.41.0: older saves get the new defaults
+      if(Number.isFinite(display?.size))vm.radarSize=Math.max(100,Math.min(250,display.size));
+      if(Number.isFinite(display?.height))vm.radarHeight=Math.max(0,Math.min(85,display.height));
     };
     try{vm.loadRadarPrefs(localStorage);}catch(_){}
     vm.radarDisplaySetting=()=>{
       if(!['left','centre','right'].includes(vm.radarPosition))vm.radarPosition='centre';
       const opacity=Number(vm.radarOpacity);vm.radarOpacity=Number.isFinite(opacity)?Math.max(30,Math.min(100,opacity)):75;
-      try{localStorage.setItem('raceprep.radarDisplay',JSON.stringify({position:vm.radarPosition,opacity:vm.radarOpacity}));}catch(_){}
+      const size=Number(vm.radarSize);vm.radarSize=Number.isFinite(size)?Math.max(100,Math.min(250,size)):175;
+      const height=Number(vm.radarHeight);vm.radarHeight=Number.isFinite(height)?Math.max(0,Math.min(85,height)):65;
+      try{localStorage.setItem('raceprep.radarDisplay',JSON.stringify({position:vm.radarPosition,opacity:vm.radarOpacity,size:vm.radarSize,height:vm.radarHeight}));}catch(_){}
     };
+    // Size: 100-250 % of the original 112 px (default 175 %). Height: where the
+    // radar's centre sits, in % of the screen from the bottom (default 65 %, upper middle, as in
+    // GT and Forza: owner 2026-12-22);
+    // 0 is the original spot, 28 px above the bottom edge.
+    vm.radarStyle=()=>{const w=Math.round(112*vm.radarSize/100);return {opacity:vm.radarAlpha(),width:w+'px',bottom:`max(28px, calc(${vm.radarHeight}% - ${w/2}px))`};};
     // Rivals ghosts (target lap, your best lap): on unless turned off, kept on this client
     vm.rivalNotices=true;vm.rivalJoinList=[];let noticesRequested=false;
     try{vm.rivalNotices=localStorage.getItem('raceprep.rivalNotices')!=='false';}catch(_){}
@@ -617,7 +655,51 @@ mod.component('bjRacePrep', {
     // Rating estimates are unavailable until a loading-phase producer exists.
     vm.previewOptions=()=>{};
     const offBuildDraft=$rootScope.$on('RacePrepBJRBuildDraft',(_,p)=>$rootScope.$evalAsync(()=>{vm.discardUpgrades();for(const c of p.parts||[])vm.partChoices[c.path]=c.name;vm.bodyDraft=p.body;for(const t of p.tyres||[])vm.tyres[t.axle]={compound:t.compound,offset:t.offset};vm.markDraft();}));
+    let checkToken=0;
+    // Keep only the last completed quote, local to this car and shop visit.
+    // The label must describe the choices sent, even if the player edits them
+    // while the helper car is loading.
+    let quoteRequest, lastQuote;
+    const clearQuotes=()=>{quoteRequest=lastQuote=null;vm.quoteChange=null;};
+    vm.syncQuotes=()=>{
+      const {car,career,frontend,visible}=vm.state;
+      if(frontend!=='ascension'||visible===false||!career?.workshop||!car?.revision||
+         [quoteRequest,lastQuote].some(q=>q&&(q.id!==car.id||q.revision!==car.revision))){
+        clearQuotes();return;
+      }
+      const check=vm.checkedPI(), total=career.draft?.total;
+      if(!check?.pi||!Number.isFinite(total)){vm.quoteChange=null;return;}
+      if(!quoteRequest||check.token!==quoteRequest.token)return;
+      const cents=Math.round(total*100);
+      if(lastQuote && lastQuote.key!==quoteRequest.key){
+        vm.quoteChange={label:lastQuote.label,pi:lastQuote.pi,price:lastQuote.cents/100,
+          delta:check.pi-lastQuote.pi,cost:(cents-lastQuote.cents)/100};
+      }
+      lastQuote={...quoteRequest,pi:check.pi,cents};
+      quoteRequest=null;
+    };
+    vm.checkedPI=()=>{
+      const check=vm.state.career?.piCheck;
+      if(check?.token===checkToken && check.revision===vm.state.car?.revision)return check;
+    };
+    vm.checkMargin=()=>{
+      const pi=vm.checkedPI()?.pi, target=vm.state.career?.roundTarget;
+      if(!pi || !target)return '';
+      if(pi>target.high)return (pi-target.high)+' PI over';
+      if(pi<target.low)return (target.low-pi)+' PI below';
+      return pi===target.high?'At the limit':(target.high-pi)+' PI to spare';
+    };
+    vm.checkPI=()=>{
+      if(vm.state.frontend!=='ascension'||!vm.upgradeCount()||vm.shopLocked()||vm.checkedPI()?.waiting)return;
+      const parts=vm.buildPayload(), token=++checkToken, car=vm.state.car;
+      quoteRequest={id:car?.id,revision:car?.revision,token,label:vm.upgradeSummary(),key:JSON.stringify(parts)};
+      vm.quoteChange=null;
+      vm.send('checkPI',{revision:car?.revision,token,...parts});
+    };
     vm.markDraft=()=>{
+      checkToken++;
+      vm.quoteChange=null;
+      if(!vm.upgradeCount())clearQuotes();
       vm.tuneDirty=list(vm.state.variables).some(v=>v.allowed && (!Number.isFinite(vm.vars[v.name]) || Math.abs(vm.vars[v.name]-vm.shown(v))>1e-7));
       vm.send('draft',{revision:vm.state.car?.revision,tune:vm.tuneDirty,diff:vm.diffDirty,upgrades:vm.upgradeCount()>0,...vm.buildPayload()});
     };
@@ -813,13 +895,53 @@ mod.component('bjRacePrep', {
       return shopTypes;
     };
     vm.shopType=()=>{const types=vm.shopTypes();return types.find(t=>t.id===vm.shopSelection[vm.group])||types[0];};
+    vm.kitRows=(key,size)=>{
+      const rows=list(vm.state.parts).filter(r=>r[key]!==undefined);
+      if(rows.length!==size || new Set(rows.map(vm.rowKey)).size!==size)return [];
+      const pending=[];
+      for(const r of rows){
+        const selected=vm.partChoices[vm.rowKey(r)]??r.current??'';
+        if(selected===r[key])continue;
+        const option=list(r.options).find(o=>o.name===r[key]);
+        if(selected!==(r.current||'') || !option || option.unsafe || option.ruleBlock || option.careerHidden)return [];
+        pending.push(r);
+      }
+      return pending;
+    };
+    vm.draftKit=(key,size)=>{
+      if(vm.shopLocked())return;
+      const rows=vm.kitRows(key,size);
+      if(!rows.length)return;
+      for(const r of rows)vm.partChoices[vm.rowKey(r)]=r[key];
+      vm.markDraft();
+    };
+    vm.aeroKitRows=()=>vm.kitRows('kitOption',6);
+    vm.draftAeroKit=()=>vm.draftKit('kitOption',6);
+    vm.driveKitRows=()=>vm.kitRows('driveOption',4);
+    vm.draftDriveKit=()=>vm.draftKit('driveOption',4);
+    vm.driveKitTarget=()=>list(vm.state.parts).some(r=>r.driveOption==='etk_transfer_case_AWD')?'AWD':'RWD';
     vm.selectShopType=t=>{vm.shopSelection[vm.group]=t.id;};
+    vm.emptyShopHint=()=>{
+      if(vm.state.frontend!=='ascension')return 'Choose a compatible part type on the left.';
+      if(vm.group==='conversion')return 'No donor engine is available for this car.';
+      return vm.shopTypes().length?'No options here. Try another part type.':'No compatible parts in this category.';
+    };
+    vm.engineAlternative=()=>{
+      if(vm.state.frontend!=='ascension'||vm.group!=='conversion'||vm.shopOptions().length)return;
+      return list(vm.state.parts).find(r=>vm.partCategory(r)==='engine' &&
+        list(r.options).some(o=>o.name && o.name!==r.current && !o.careerHidden && !o.unsafe && !o.ruleBlock));
+    };
+    vm.browseEngine=()=>{
+      const row=vm.engineAlternative();if(!row)return;
+      vm.shopSelection.engine='part:'+vm.rowKey(row);
+      vm.group='engine';
+    };
     let optionsType,optionList=[];
     vm.shopOptions=()=>{
       const t=vm.shopType();if(t===optionsType)return optionList;optionsType=t;
       if(!t)return optionList=[];
       // unsafe: why it cannot be fitted (part limits, or a race rule: ruleBlock / blocked)
-      if(t.kind==='part')optionList=list(t.row.options).filter(o=>!o.careerHidden).map(o=>({id:o.name,value:o.name,title:o.title,tooltip:o.tooltip,unsafe:o.unsafe||o.ruleBlock,price:o.price,owned:o.owned}));
+      if(t.kind==='part')optionList=list(t.row.options).filter(o=>!o.careerHidden).map(o=>({id:o.name,value:o.name,title:o.title,tooltip:o.tooltip,unsafe:o.unsafe||o.ruleBlock,price:o.price,owned:o.owned,genericKind:o.genericKind}));
       else if(t.kind==='packages')optionList=list(vm.state.enginePackages).map(o=>({id:String(o.number),value:o.number,title:o.title,fitted:o.fitted,immediate:true,unsafe:o.blocked}));
       else if(t.kind==='body')optionList=list(vm.state.bodyStages).map(o=>({id:o.key,value:o.key,title:o.label+(o.percent?' · −'+o.percent+' %'+(o.kg?' (−'+o.kg+' kg)':''):'')+(o.bonus?' · +'+o.bonus+' % PI bonus':''),fitted:o.fitted,unsafe:o.blocked}));
       else if(t.kind==='compound')optionList=list(t.tyre.compounds).map(o=>({id:o.value,value:o.value,title:o.label,unsafe:o.blocked||(o.allowed===false?'Banned by this race':undefined)}));
@@ -836,17 +958,32 @@ mod.component('bjRacePrep', {
       else {vm.tyres[t.tyre.axle][t.kind==='width'?'offset':'compound']=o.value;vm.markDraft();}
     };
     vm.chosenShopOption=()=>vm.shopOptions().find(o=>vm.shopChosen(o));
-    vm.optionHeading=o=>String(o?.title||'').split(':')[0];
-    vm.optionEffect=o=>o?.detail||String(o?.title||'').split(':').slice(1).join(':').trim();
+    // Ignore ratio colons when looking for the start of a part description.
+    // Masking keeps the index in the original title, including any later colons.
+    const optionDivider=title=>vm.state.frontend==='ascension'
+      ? title.replace(/(\d+):(\d+)\b(?!%)/g,'$1 $2').indexOf(':')
+      : title.indexOf(':');
+    vm.optionHeading=o=>{
+      const title=String(o?.title||''), i=optionDivider(title);
+      return i<0?title:title.slice(0,i);
+    };
+    vm.optionEffect=o=>{
+      const title=String(o?.title||''), i=optionDivider(title);
+      return o?.detail||(i<0?'':title.slice(i+1).trim());
+    };
     vm.shopIsPower=()=>vm.group==='engine'||vm.group==='airfuel'||vm.group==='nitrous'||vm.group==='conversion';
     vm.shopUsesDyno=()=>vm.shopIsPower() && !!vm.state.engineCurves?.current;
-    vm.shopGuide=()=>RacePrepWorkshop.shop(vm.shopType(),vm.group);
+    vm.shopGuide=()=>RacePrepWorkshop.shop(vm.shopType(),vm.group,vm.chosenShopOption());
     vm.shopHelp=()=>{const g=vm.shopGuide();return [g.title,g.description,g.advice];};
     vm.partChanged=i=>{const row=(vm.state.parts||[])[i];const c=row&&vm.partChoices[vm.rowKey(row)];return !!row&&c!==undefined&&c!==(row.current||'');};
     vm.tyreChanged=t=>{const w=vm.tyres[t.axle];return !!w&&(w.compound!==t.compound||Number(w.offset)!==Number(t.offset));};
     vm.upgradeList=()=>{
       const out=[];if(vm.bodyDraft)out.push('Weight reduction: '+vm.bodyDraft);
-      list(vm.state.parts).forEach((row,i)=>{if(vm.partChanged(i)){const c=vm.partChoices[vm.rowKey(row)];const o=list(row.options).find(x=>x.name===c);out.push(row.title+': '+String(o?o.title:c).replace(/:.*$/,''));}});
+      list(vm.state.parts).forEach((row,i)=>{
+        if(!vm.partChanged(i))return;
+        const c=vm.partChoices[vm.rowKey(row)], o=list(row.options).find(x=>x.name===c);
+        out.push(row.title+': '+vm.optionHeading(o||{title:c}));
+      });
       for(const t of list(vm.state.tyreControls))if(vm.tyreChanged(t))out.push((t.axle==='front'?'Front':'Rear')+' tyres');
       return out;
     };
@@ -978,6 +1115,7 @@ mod.component('bjRacePrep', {
       $rootScope.$evalAsync(()=>{
         if(state.serverBridgeReady&&!noticesRequested){noticesRequested=true;vm.send('rivalNotice',{action:'join'});}else if(state.serverBridgeReady===false)noticesRequested=false;
         if(vm.state.car?.id!==state.car?.id){vm.tyreStrategy=[];vm.radar=null;}vm.state=state;raceprepBadges.map=state.vehicleBadges||{};
+        vm.syncQuotes();
         applyBrand(state.brand||window.raceprepBranding);
         // Motorsport: Ascension career window: "My car" tabs only while a
         // garage/shop shopping session is live; the Career panes
@@ -1193,8 +1331,9 @@ mod.component('rpGearChart',{
 // as on a real dyno), stock drawn faint behind the current curves.
 mod.component('rpDyno',{
   // before: the curve before the last engine change on this car (dotted)
-  bindings:{curves:'<',before:'<'},
-  template:`<div class="rp-dyno" ng-if="$ctrl.ok"><div class="rp-dyno-head"><span><b class="rp-dyno-hp">{{$ctrl.cur.hp.peak | number:0}} hp</b> <small>@ {{$ctrl.cur.hp.rpm | number:0}} rpm</small> <small class="rp-dyno-delta" ng-class="{'rp-dyno-loss':$ctrl.delta.hp<0}" ng-if="$ctrl.delta.hp">{{$ctrl.delta.hp>0?'+':''}}{{$ctrl.delta.hp | number:0}} hp vs {{$ctrl.deltaRef}}</small></span><span><b class="rp-dyno-tq">{{$ctrl.cur.tq.peak | number:0}} lb-ft</b> <small>@ {{$ctrl.cur.tq.rpm | number:0}} rpm</small> <small class="rp-dyno-delta" ng-if="$ctrl.delta.tq">{{$ctrl.delta.tq>0?'+':''}}{{$ctrl.delta.tq | number:0}} vs stock</small></span></div>
+  bindings:{curves:'<',before:'<',factor:'<'},
+  template:`<div class="rp-dyno" ng-if="$ctrl.ok"><div class="rp-dyno-head"><span><b class="rp-dyno-hp">{{$ctrl.cur.hp.peak | number:0}} hp</b> <small>@ {{$ctrl.cur.hp.rpm | number:0}} rpm</small> <small class="rp-dyno-delta" ng-class="{'rp-dyno-loss':$ctrl.delta.hp<0}" ng-if="$ctrl.delta.hp">{{$ctrl.delta.hp>0?'+':''}}{{$ctrl.delta.hp | number:0}} hp vs {{$ctrl.deltaRef}}</small></span><span><b class="rp-dyno-tq">{{$ctrl.cur.tq.peak | number:0}} lb-ft</b> <small>@ {{$ctrl.cur.tq.rpm | number:0}} rpm</small> <small class="rp-dyno-delta" ng-if="$ctrl.delta.tq">{{$ctrl.delta.tq>0?'+':''}}{{$ctrl.delta.tq | number:0}} lb-ft vs {{$ctrl.deltaRef}}</small></span></div>
+<div class="rp-muted" ng-if="$ctrl.lossPct">Estimated with wear and oil level · {{$ctrl.lossPct | number:1}}% loss · {{$ctrl.ratedHp | number:0}} hp rated · PI unchanged</div>
 <svg viewBox="0 0 640 270" role="img" aria-label="Dyno: torque and power against rpm, stock and current"><rect x="48" y="24" width="544" height="206" fill="#0006"/>
 <g class="rp-dyno-grid"><line ng-repeat="t in $ctrl.yTicks" x1="48" x2="592" ng-attr-y1="{{t.y}}" ng-attr-y2="{{t.y}}"/><line ng-repeat="t in $ctrl.xTicks" y1="24" y2="230" ng-attr-x1="{{t.x}}" ng-attr-x2="{{t.x}}"/></g>
 <g class="rp-dyno-axis"><text ng-repeat="t in $ctrl.yTicks" x="42" ng-attr-y="{{t.y+4}}" text-anchor="end">{{t.v}}</text><text ng-repeat="t in $ctrl.yTicks" x="598" ng-attr-y="{{t.y+4}}">{{t.v}}</text><text ng-repeat="t in $ctrl.xTicks" ng-attr-x="{{t.x}}" y="247" text-anchor="middle">{{t.label}}</text><text x="320" y="265" text-anchor="middle">rpm x 1000</text><text x="42" y="12" text-anchor="end">lb-ft</text><text x="598" y="12">hp</text></g>
@@ -1202,13 +1341,18 @@ mod.component('rpDyno',{
 <polyline class="rp-dyno-tq rp-dyno-before" ng-if="$ctrl.hasBefore" ng-attr-points="{{$ctrl.prev.tq.points}}"/><polyline class="rp-dyno-hp rp-dyno-before" ng-if="$ctrl.hasBefore" ng-attr-points="{{$ctrl.prev.hp.points}}"/>
 <polyline class="rp-dyno-tq rp-dyno-current" ng-attr-points="{{$ctrl.cur.tq.points}}"/><polyline class="rp-dyno-hp rp-dyno-current" ng-attr-points="{{$ctrl.cur.hp.points}}"/>
 <circle class="rp-dyno-tq" r="4" ng-attr-cx="{{$ctrl.cur.tq.x}}" ng-attr-cy="{{$ctrl.cur.tq.y}}"/><circle class="rp-dyno-hp" r="4" ng-attr-cx="{{$ctrl.cur.hp.x}}" ng-attr-cy="{{$ctrl.cur.hp.y}}"/></svg>
-<small class="rp-muted"><b class="rp-dyno-tq">━ Torque</b> · <b class="rp-dyno-hp">━ Power</b> · <span ng-if="$ctrl.hasBefore">dotted: before your last change · </span><span ng-if="$ctrl.hasStock">faint dashed: stock · solid: current.</span><span ng-if="!$ctrl.hasStock">solid: current engine; stock reference unavailable.</span> Steady-state curve; turbo lag affects driving, not this curve.</small></div>`,
+<small class="rp-muted"><b class="rp-dyno-tq">━ Torque</b> · <b class="rp-dyno-hp">━ Power</b> · <span ng-if="$ctrl.hasBefore">Dotted lines show your previous setup. </span><span ng-if="$ctrl.hasStock">Dashed lines show stock. Solid lines show the current build.</span><span ng-if="!$ctrl.hasStock">Solid lines show the current build. Stock reference unavailable.</span> Each curve assumes steady throttle.</small></div>`,
   controller:function(){
     const X0=48,X1=592,Y0=230,Y1=24;
     const nice=max=>[10,20,25,50,100,200,250,500,1000].find(s=>max/s<=8)||Math.ceil(max/8/1000)*1000;
     this.$onChanges=()=>{
       const clean=rows=>(rows||[]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])&&p[0]>0).sort((a,b)=>a[0]-b[0]);
-      const stock=clean(this.curves?.stock),current=clean(this.curves?.current),before=clean(this.before);
+      // Compare the builds at the same engine condition. Never change the
+      // shared torque arrays used by the catalogue, snapshots and PI.
+      const factor=Number.isFinite(this.factor) && this.factor>0 && this.factor<1 ? this.factor : 1;
+      this.lossPct=(1-factor)*100;
+      const adjusted=rows=>factor===1 ? clean(rows) : clean(rows).map(([rpm,t])=>[rpm,t*factor]);
+      const stock=adjusted(this.curves?.stock),current=adjusted(this.curves?.current),before=adjusted(this.before);
       this.hasStock=stock.length>1;this.ok=current.length>1;if(!this.ok)return;
       this.hasBefore=before.length>1;
       const tq=p=>p[1]*0.73756214928,hp=p=>p[0]*p[1]*Math.PI/30/745.699871582;
@@ -1220,6 +1364,7 @@ mod.component('rpDyno',{
       const curve=(rows,f)=>{let best=rows[0];for(const r of rows)if(f(r)>f(best))best=r;
         return {points:rows.map(r=>x(r[0]).toFixed(1)+','+y(f(r)).toFixed(1)).join(' '),peak:f(best),rpm:best[0],x:x(best[0]).toFixed(1),y:y(f(best)).toFixed(1)};};
       this.stock=this.hasStock?{tq:curve(stock,tq),hp:curve(stock,hp)}:{tq:{points:"",peak:0},hp:{points:"",peak:0}};this.cur={tq:curve(current,tq),hp:curve(current,hp)};
+      this.ratedHp=this.cur.hp.peak/factor;
       this.prev=this.hasBefore?{tq:curve(before,tq),hp:curve(before,hp)}:null;
       // the change shown: against the curve before the last change when there is one, else stock
       const ref=this.prev||(this.hasStock?this.stock:null);this.deltaRef=this.prev?'before':'stock';

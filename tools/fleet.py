@@ -102,6 +102,18 @@ def discover(resources=RESOURCES, archives=None, report=None):
     return cars
 
 
+def discover_all(resources=RESOURCES, report=None, native_resources=None):
+    """Incremental inputs include native models; legacy generators stay Auto-only."""
+    import native_parts_io
+    cars = discover(resources, report=report)
+    for folder in [resources, *([native_resources] if native_resources else [])]:
+        for model, car in native_parts_io.discover(folder).items():
+            cars.setdefault(model, car)
+    if report is not None:
+        report[:] = [r for r in report if r['model'] not in cars]
+    return cars
+
+
 def _number(expr):
     """first number of a jbeam value/expression like "$=0.508*(...)" or "$=-15.7+(...)" """
     m = re.search(r'[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?', str(expr))

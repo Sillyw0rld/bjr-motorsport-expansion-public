@@ -28,7 +28,7 @@ function N.parts(catalog,car)
  local holder=(catalog.parts or {})[out.holder]
  if not (holder and holder.native==true and holder.model==car and holder.kind=='bodyHolder') then return end
  for name,info in pairs(catalog.parts or {}) do
-  if info.native==true and info.model==car and info.kind=='body' and N.find(info.stage) then out.stages[info.stage]=name end
+  if info.native==true and not info.generic and info.model==car and info.kind=='body' and N.find(info.stage) then out.stages[info.stage]=name end
  end
  return out
 end

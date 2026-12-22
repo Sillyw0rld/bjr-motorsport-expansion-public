@@ -3,6 +3,7 @@
 local S={}
 local Effects=require('common/raceprep/engineEffects')
 local catalog
+function S.clearCatalog() catalog=nil end
 local potentialSettings
 function S.configure(settings) potentialSettings=Effects.settings(settings) end
 function S.settings() return potentialSettings or Effects.settings() end
@@ -10,6 +11,13 @@ function S.catalog()
     if not catalog then
         local raw=readFile and readFile('/lua/common/raceprep/engine-parts.json')
         catalog=raw and jsonDecode(raw) or {models={}}
+        -- An older unpacked catalogue can shadow the shipped native data
+        -- before the first preparation job after updating Ascension.
+        if not next(catalog.nativeEngines or {}) and readFile then
+            local data=readFile('/lua/ge/extensions/raceprep/generator/native-engine-data.json')
+            local base=data and jsonDecode(data)
+            if base and base.nativeEngines then catalog.nativeEngines=base.nativeEngines end
+        end
     end
     return catalog
 end
@@ -29,6 +37,9 @@ function S.info(model,parts)
     end
 end
 function S.spec(model,parts,vars,data)
+    -- The Bastion keeps its factory part tree for recovery. The active
+    -- export already supplies the full curve, including its own losses.
+    if model=='bastion' and data and data.rpEagleActive then return end
     local info=S.info(model,parts)
     if not info then return nil end
     local spec={stockRevLimit=info.stockRevLimit,stockInertia=info.stockInertia,stockForcedInduction=info.stockForcedInduction,

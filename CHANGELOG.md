@@ -6,6 +6,28 @@ Versions: v2.<minor>.<patch>.<build> (build = number of commits).
 
 Each public release in a few lines. The details for every version follow below.
 
+### v2.41 beta: class badges in the car picker, more upgrades for BeamNG cars, a bigger radar that warns earlier (2026-12-22)
+
+- **Class badges in the vehicle selector.** Each car's tile shows the class and PI range of its own
+  configurations, for example A 601–671. A car whose configurations fall in two classes shows its
+  slowest and fastest, like E 230 | 475 C. The badges are in colour again.
+- **More upgrades for BeamNG's own cars.** The workshop builds brake, body and engine stage choices
+  from the parts each factory or mod car already has. Choices that can't be measured reliably stay
+  hidden, and every existing upgrade keeps working.
+- **Speed limiter options are back** for factory cars, listed with the engine parts.
+- **A bigger proximity radar that warns earlier.** It shows a car from about 20 m away (was 13 m)
+  and turns amber from 7 m (was 5 m). It's bigger by default and sits in the upper middle of the
+  screen. New **Size** and **Height** sliders in My preferences let you place it your way.
+- **Fixes:** an upgraded factory engine keeps its rated power after you reset the car; part
+  throttle matches an upgraded or worn engine; tyre choices keep their compound and Undo shows a
+  change that's still waiting; modified factory cars are rated against measured factory
+  configurations; big car mods load more smoothly.
+- **Server owners:** tested on BeamNG.drive 0.41.0 with BeamJoy-Revived 2.3.0. After updating, your
+  server rebuilds its upgrade parts once (a couple of minutes), and players download those cars
+  again the first time they join. Server data is kept.
+
+Details: [2.40.0](#2400-beta--2026-12-21) · [2.41.0](#2410-beta--2026-12-22)
+
 ### v2.39 beta: BeamJoy-Revived pit stop support, a dark rubber line you can tune, tyre app and radar for everyone (2026-12-06)
 
 - **Works with BeamJoy-Revived's pit stops.** Pit stops come from BeamJoy-Revived, not from this
@@ -92,6 +114,42 @@ The previous public release: rubbered racing line, marbles, track temperature, t
 workshop and Forza-style classes.
 
 ## Version by version
+
+## 2.41.0 (beta) — 2026-12-22
+
+### New
+
+- **Bigger, higher proximity radar that warns earlier.** The radar now shows a car from about
+  20 m away instead of 13 m, and turns amber from 7 m instead of 5 m. It's bigger by default
+  and sits in the upper middle of the screen, where you're looking, like in GT and Forza. In
+  **My preferences**, two new sliders set its **Size** (100–250 %) and **Height** on the
+  screen, next to Brightness. The side choice is now just Left, Centre or Right. Your on/off,
+  side and brightness settings are kept.
+
+## 2.40.0 (beta) — 2026-12-21
+
+### New
+
+- **Class badges in the vehicle selector.** A car's tile shows the class and PI range of its
+  own configurations in that group (for example A 601–671 under Class A) instead of its
+  default configuration's rating. Cars split into sub-models, like the Cherrier Ardente, get a
+  badge too. A car whose configurations fall in two classes shows one mirrored tag with the
+  lowest and highest: E 230 | 475 C means its slowest configuration is E 230 and its fastest
+  C 475. The tags are coloured class badges again (they had fallen back to plain text).
+- **More upgrades for BeamNG's own cars.** The workshop now builds brake, body and engine
+  stage choices from the parts each factory or mod car already has. Choices that can't be
+  measured reliably stay hidden, and every existing upgrade keeps working.
+- **Speed limiter options are back** for factory cars, listed with the engine parts.
+
+### Fixes
+
+- An upgraded factory engine keeps its rated power after you reset the car. Before, a reset
+  could put back the factory engine friction, so the car felt different from its PI.
+- Part throttle now matches an upgraded engine and its current wear, not just full throttle.
+- Tyre choices keep their compound, and Undo shows when a change is still waiting.
+- Modified factory cars are rated against measured factory configurations, and the car
+  ratings list is updated.
+- Big car mods load more smoothly: their files are read in pieces instead of all at once.
 
 ## 2.39.2 (beta) — 2026-12-06
 

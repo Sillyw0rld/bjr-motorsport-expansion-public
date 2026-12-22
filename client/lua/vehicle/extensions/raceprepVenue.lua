@@ -12,14 +12,14 @@
 --      ai.setRacing(false) -> ai.driveUsingPath{...} -> ai.setRacing(true)
 --      (driveUsingPath on a racing car nil-indexes stock raceplanAhead —
 --      the flag must drop before the path command lands).
--- Reports through obj:queueGameEngineLua('_G.rpVenue<vehId>=<json>').
+-- Reports through the GE rpVenue<vehId> mailbox.
 
 local M={}
 local G=9.81
 
 local function report(tag,out)
  pcall(function()
-  obj:queueGameEngineLua('_G.'..tag..'='..serialize(out))
+  obj:queueGameEngineLua('rawset(_G,'..string.format('%q',tag)..','..serialize(out)..')')
  end)
 end
 
@@ -65,6 +65,16 @@ local function resolveRoute(targets,md)
  return route,broken
 end
 
+-- A miss on BeamNG's extensions table calls load(). A capability check
+-- must not try to load KTS on stock-only cars. Recheck after each reset.
+local function loadedExtension(name)
+ if not extensions then return end
+ local ext=rawget(extensions,name)
+ if ext then return ext end
+ local loaded=rawget(extensions,'isExtensionLoaded')
+ if loaded and loaded(name) then return extensions[name] end
+end
+
 -- rubber-aware grip (GE samples rubberLine levelAt along the route and
 -- ships it as spec.rubber={x,y,z,gain,...}): the planner's mu gets
 -- mu*gain where the node is on the rubbered line, nothing extra off it.
@@ -74,9 +84,9 @@ local function rubberCapable()
  -- a real write path exists iff KTS exposes setRubberGrip (patched API)
  -- or our raceprepKTS guarded hook bound on this vehicle. With neither,
  -- the tyres never see the rubber factor and spec.rubber stays neutral.
- local kts=extensions and extensions.luukstyrethermalsandwear
+ local kts=loadedExtension('luukstyrethermalsandwear')
  if kts and kts.setRubberGrip then return true end
- local rk=extensions and extensions.raceprepKTS
+ local rk=loadedExtension('raceprepKTS')
  return rk and rk.status and rk.status.grip~=nil or false
 end
 -- credit requires APPLICATION, not just capability: a write must have
@@ -86,7 +96,7 @@ end
 local function rubberLive()
  if not rubberCapable() then return false end
  local rw=rawget(_G,'rpRubberWrote')
- if not rw then local rk=extensions and extensions.raceprepKTS;rw=rk and rk.status and rk.status.rubberWrote end
+ if not rw then local rk=loadedExtension('raceprepKTS');rw=rk and rk.status and rk.status.rubberWrote end
  return rw and rw.n and rw.n>0 or false
 end
 local function rubberGainAt(px,py,rb)
@@ -172,7 +182,7 @@ end
 function M._tyreReset() tyreCache=nil end -- test hook
 function M._resolveRoute(t,md) return resolveRoute(t,md) end -- test hook
 local function tyreSnap()
- local e=extensions and rawget(extensions,'luukstyrethermalsandwear')
+ local e=loadedExtension('luukstyrethermalsandwear')
  if not(e and type(e.forzaRewindCaptureState)=='function') then return nil end
  local ok,st=pcall(e.forzaRewindCaptureState)
  return ok and st or nil
@@ -570,19 +580,35 @@ function M.apply(spec)
   local minV=math.max(1,tonumber(spec.minSpeed) or 8)
   local speeds={}
   local capN=0
+  local capSc=nil
   local rbLive=rubberLive() and spec.rubber or nil
   for _,a in ipairs(spec.caps or {}) do
+   -- per-car grip release (muRef-tagged caps only): the authored value is
+   -- calibrated on a stock-mu car, so v scales by sqrt(muCar/muRef) and is
+   -- floored at authored — grippy cars release upward, stock/weaker cars
+   -- keep the authored value. No env/no mu -> authored (flat, opt-in).
+   local auth=tonumber(a.speed) or minV
+   local ref=tonumber(a.muRef)
+   local mu=spec.env and tonumber(spec.env.muLat)
+   if ref and ref>0 and mu and mu>0 then
+    local sc=math.max(auth,auth*math.sqrt(mu/ref))
+    if not capSc then capSc={} end
+    capSc[#capSc+1]={a=math.floor(auth*100+0.5)/100,
+     v=math.floor(sc*100+0.5)/100,mu=math.floor(mu*1000+0.5)/1000,ref=ref}
+    auth=sc
+   end
    for _,n in ipairs(anchorNodes(a,route,md)) do
     -- authored caps are baseline-mu corner speeds: live rubber lifts the
     -- grip limit physically (v prop. sqrt(mu)) so the cap scales by
     -- sqrt(gain); off-line/green nodes see gain 1 and stay authored.
     local p=md.positions[n]
     local g=(p and rbLive) and rubberGainAt(p.x,p.y,rbLive) or 1
-    local v=math.max(minV,(tonumber(a.speed) or minV)*math.sqrt(g))
+    local v=math.max(minV,auth*math.sqrt(g))
     if not speeds[n] or v<speeds[n] then speeds[n]=v end
     capN=capN+1
    end
   end
+  if capSc then out.capScale=capSc end
   if spec.slope then
    local sc,rbAvg,rbN,sup,vP,tyreInfo=slopeCaps(route,md,spec,speeds)
    out.rubberCap=rubberCapable() and true or false
@@ -593,7 +619,7 @@ function M.apply(spec)
    -- absent writes never stamp. rubberAge is seconds since it.
    do
     local rw=rawget(_G,'rpRubberWrote')
-    if not rw then local rk=extensions and extensions.raceprepKTS;rw=rk and rk.status and rk.status.rubberWrote end
+    if not rw then local rk=loadedExtension('raceprepKTS');rw=rk and rk.status and rk.status.rubberWrote end
     out.rubberApplied=rw and rw.n or 0
     out.rubberAge=rw and math.floor(os.clock()-rw.t+0.5) or -1
    end

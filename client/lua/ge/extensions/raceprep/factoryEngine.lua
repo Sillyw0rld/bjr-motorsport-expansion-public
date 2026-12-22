@@ -31,9 +31,15 @@ end
 M._reset=function() pcCache={} end
 --- {['$wastegateStart']=24,['$revLimiterRPM']=8500} for model/config; a saved setup uses the
 --- factory config it was saved from
-function M.vars(model,config,savedFrom)
+function M.vars(model,config,savedFrom,surveyedConfig)
     local vars=factoryVars(model,config)
     if not vars and savedFrom then vars=factoryVars(model,savedFrom) end
+    if surveyedConfig then
+        -- Surveyed hardware has a known factory preset even in the
+        -- standalone console and in user-generated rig or garage presets.
+        local pc=jsonReadFile('/vehicles/'..model..'/'..surveyedConfig..'.pc')
+        if type(pc)=='table' then vars=pc.vars end
+    end
     local out={}
     for k,v in pairs(vars or {}) do
         if type(k)=='string' and kept(k) and tonumber(v) then out[k]=tonumber(v) end

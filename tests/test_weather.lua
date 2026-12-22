@@ -33,6 +33,12 @@ assert(li.curve[1][2]==30 and li.curve[3][2]==16 and li.curve[5][2]==30,'tempera
 assert(li.dirty==true,'level flagged so BeamNG re-reads its cached curve')
 tick();assert(li.dirty==false,'flag cleared on the next update')
 assert(W.status.cloud=='Motorsport Expansion' and W.status.temperature=='Motorsport Expansion')
+track.weather.cloudCover=0.4
+W.update(track,clock)
+assert(env.cloud==0.3,'ordinary update is rate limited')
+W.update(track,clock,true)
+assert(env.cloud==0.4,'career time change needs the new weather before evaluating heat')
+track.weather.cloudCover=0.3
 
 -- BJR weather sync takes cloud cover and fog: Race Prep stops writing them
 beamjoy_environment={data={weatherSync=true,weather={cloudCover=0.9,fogDensity=1.5,windSpeed=0.1}}}

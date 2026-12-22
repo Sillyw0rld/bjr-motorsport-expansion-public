@@ -16,6 +16,7 @@
 --   roadTemperature.get()             -> { air, track, target, cloud, wet, fixed, fixedSource } or nil
 --   roadTemperature.setFixed(c, src)  -- force a track temperature (nil = back to the live model)
 --   roadTemperature.setOverlay(bool)  -- show/hide the Air / Track overlay
+--   roadTemperature.resumeHeat(c, seconds) -- single-player career, after weather settles
 --
 
 local M = {}
@@ -87,7 +88,7 @@ local function targetTemperature(air, sun, cloud, wet)
     return air - NIGHT_COOLING_C * night * (1 - cloud) * (wet and 0.3 or 1)
 end
 
-local function update()
+local function update(prior, elapsed)
     local air, sun, cloud, wet = readEnvironment()
     if not air then
         if sentToTyres then
@@ -101,11 +102,16 @@ local function update()
     local track
     if fixedC then
         track = fixedC
-    elseif not state or state.fixed or math.abs(state.track - target) > JUMP_C then
-        track = target
     else
-        local alpha = 1 - math.exp(-(clock - state.at) / LAG_S)
-        track = state.track + (target - state.track) * alpha
+        if not prior and state and not state.fixed then
+            prior, elapsed = state.track, clock - state.at
+        end
+        if not prior or math.abs(prior - target) > JUMP_C then
+            track = target
+        else
+            local alpha = 1 - math.exp(-elapsed / LAG_S)
+            track = prior + (target - prior) * alpha
+        end
     end
     state = {
         air = air, track = track, target = target, cloud = cloud, wet = wet,
@@ -177,6 +183,15 @@ end
 M.setOverlay = function(show)
     settings.showOverlay = show and true or false
     saveSettings()
+end
+
+-- Resume an existing surface using the same response curve and road-only
+-- mailbox. No new fixed temperature or change to normal update cadence.
+M.resumeHeat = function(c, seconds)
+    if fixedC then return end
+    if type(c) ~= "number" or not (c >= -50 and c <= 90) then return end
+    if type(seconds) ~= "number" or not (seconds >= 0 and seconds < math.huge) then return end
+    update(c, seconds)
 end
 
 ---------------------------------------------------------------- hooks

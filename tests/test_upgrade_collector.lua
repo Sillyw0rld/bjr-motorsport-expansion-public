@@ -148,3 +148,71 @@ hawk.mainEngine.torque=nil
 C.collect(clone(hawk),'hawk-notorque')
 assert(captured.error and captured.error:find('camso torque curve'),'explicit error for missing torque table: '..tostring(captured.error))
 print('Automation throttle-100 camso collection, throttle-less fallback and explicit error passed')
+
+-- The fitted torque cap also applies between the 100 rpm PI samples.
+-- The max-boost reference may have the higher peak, or it may be the
+-- canonical engine. Neither should be rounded before imposing the cap.
+local motor={name='mainEngine',type='combustionEngine',idleRPM=800,maxRPM=2000}
+function motor:getTorqueData()
+ local maximum=0
+ for _,v in pairs(self.torqueCurve) do maximum=math.max(maximum,v) end
+ return {maxRPM=2000,maxPowerRPM=2000,maxTorque=maximum,curves={{torque=self.torqueCurve}},finalCurveName=1}
+end
+powertrain.getDevicesByCategory=function()return {motor}end
+local function spike(peak)
+ return {torque={{'rpm','torque'},{0,300},{1000,300},{1050,peak},{1100,300},{2000,300}},maxRPM=2000}
+end
+local function packageScale(base,boost)
+ local native=clone(data)
+ native.mainEngine=spike(base)
+ native.nativeBase={mainEngine=spike(300)}
+ if boost then native.nativeBase.nativeMax={mainEngine=spike(boost)} end
+ native.engineSpec={native=true,nativeTorqueLimit=390,nativePackageStep=3,nativeStageClass='D',layout='I4',litres=2}
+ native.preview=true
+ C.collect(native,'native-peak')
+ assert(not captured.error,tostring(captured.error))
+ return captured.nativeEngineScales.mainEngine
+end
+for _,pair in ipairs({{300.04},{300,304},{305,304}}) do
+ local scaled=packageScale(unpack(pair))*math.max(pair[1],pair[2] or 0)
+ assert(math.abs(scaled-390)<1e-6,'fitted 390 Nm cap missed by '..(scaled-390)..' Nm')
+end
+print('PASS native stages respect the unrounded peak at factory and maximum boost')
+
+-- Individual native parts can earn the mod's uplift without a stage kit.
+-- Use a known multiplier to isolate the engine's mechanical limit from PI tuning.
+local effects=require('common/raceprep/engineEffects')
+local limitNative=effects.limitNative
+effects.limitNative=function(curve)
+ local out={}
+ for _,p in ipairs(curve) do out[#out+1]={p[1],p[2]*1.427} end
+ return out,1.427
+end
+local function individual(limit,peak,top,career)
+ local d=clone(data)
+ d.mainEngine=spike(peak)
+ d.mainEngine.maxTorqueRating=limit
+ d.nativeBase={mainEngine=spike(300),nativePartsChanged=true}
+ if top then
+  local boosted=spike(top)
+  boosted.torque[3][2]=355
+  d.nativeBase.nativeMax={mainEngine=boosted}
+ end
+ d.careerNativeLimit=career
+ d.engineSpec={native=true}
+ d.preview=true
+ C.collect(d,'individual')
+ assert(not captured.error,tostring(captured.error))
+ local scale=captured.nativeEngineScales.mainEngine
+ assert(math.abs(at(captured,1000)-(top and 355 or 300)*scale)<1e-6,'PI and applied multiplier disagree')
+ return scale
+end
+assert(math.abs(individual(480,435.42,nil,true)*435.42-480)<1e-6,'individual ECU overloaded the stock block')
+assert(math.abs(individual(480,430,450,true)*450-480)<1e-6,'adjustable boost exceeded rating')
+assert(math.abs(individual(480,450,430,true)*450-480)<1e-6,'canonical peak exceeded rating')
+assert(individual(640,435,nil,true)==1.427,'performance block did not retain its headroom')
+assert(individual(410,435,nil,true)==1,'do not weaken the underlying BeamNG part')
+assert(individual(480,435,nil,false)==1.427,'multiplayer multiplier changed')
+assert(individual(nil,435,nil,true)==1.427 and individual(-1,435,nil,true)==1.427,'unrated motor')
+effects.limitNative=limitNative
+print('PASS individual career parts bound added torque by the fitted block')

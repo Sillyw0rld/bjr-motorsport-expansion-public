@@ -6,6 +6,10 @@
 -- how much of it was BJR:ME, by name. A spike with little of ours in it comes
 -- from BJR, BeamMP, another mod or the game. Costs two clock reads per call.
 local P = { SPIKE_MS = 25, SPIKE_FACTOR = 2.5, LOG_EVERY_S = 2, FILE = '/raceprep_spikes.log', KEEP = 120 }
+-- cumulative frame stats for the rig's per-lap fps/load readout (6d515b2b):
+-- n/ms grow every frame, bkt keeps per-bucket ms; wx is the worst frame
+-- since the last sample() and resets on read. Costs a few writes a frame.
+P.meter = { n = 0, ms = 0, wx = 0, bkt = {} }
 local fileLines = {}
 local buckets, order, n = {}, {}, 0
 local usual, clock, loggedAt = nil, 0, -1e9
@@ -35,6 +39,8 @@ function P.tick(dtReal, log)
     local ms = (tonumber(dtReal) or 0) * 1000
     clock = clock + (tonumber(dtReal) or 0)
     if ms > 0 then
+        local mt = P.meter
+        mt.n = mt.n + 1; mt.ms = mt.ms + ms; if ms > mt.wx then mt.wx = ms end
         local limit = math.max(P.SPIKE_MS, (usual or ms) * P.SPIKE_FACTOR)
         if usual and ms > limit and clock - loggedAt >= P.LOG_EVERY_S then
             loggedAt = clock
@@ -61,8 +67,22 @@ function P.tick(dtReal, log)
         -- slow average of normal frames (spikes do not pull it up)
         if not usual then usual = ms elseif ms < limit then usual = usual * 0.97 + ms * 0.03 end
     end
-    for i = 1, n do buckets[order[i]] = nil; order[i] = nil end
+    for i = 1, n do
+        local name = order[i]
+        P.meter.bkt[name] = (P.meter.bkt[name] or 0) + (buckets[name] or 0)
+        buckets[name] = nil; order[i] = nil
+    end
     n = 0
+end
+--- cumulative frame stats snapshot for the rig: fps/load between two samples
+--- = a lap window. wx (worst frame since last call) resets on read.
+function P.sample()
+    local mt = P.meter
+    local bkt = {}
+    for k, v in pairs(mt.bkt) do bkt[k] = v end
+    local out = { n = mt.n, ms = mt.ms, wx = mt.wx, bkt = bkt, t = clock }
+    mt.wx = 0
+    return out
 end
 --- time BJR:ME's own server-event handlers (source tag contains "raceprep");
 --- other handlers pass through unchanged. Safe to call every frame.

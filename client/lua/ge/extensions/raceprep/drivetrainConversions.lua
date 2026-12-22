@@ -5,6 +5,7 @@
 -- engine (stock or converted), engine upgrades, transmission and gearing.
 local D={}
 local catalog
+function D.clearCatalog() catalog=nil end
 function D.catalog()
     if not catalog then
         catalog=(jsonReadFile and jsonReadFile('/vehicles/rp_drivetrain_conversions/raceprep/rp_drivetrain_library.json')) or {models={}}

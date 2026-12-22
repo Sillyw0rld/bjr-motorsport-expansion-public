@@ -65,3 +65,8 @@ assert(U.compoundViolation(1,{slickCompounds={medium=false}}):find('unspecified'
 d.config.partsTree.children.suspension.children.tire_F_16x7.chosenPartName='factory_f_race40'
 assert(U.compoundViolation(1,{slickCompounds={medium=false}})==nil,'explicit allowed Soft remains usable')
 print('PASS: native-only tyre shop sources, real slots, widths, rules, slick detection and Undo')
+
+catalog.nativeTyres.pendingCalibration=true
+local heldRows=N.rows(catalog,'native_car',tree)
+assert(#heldRows==2 and #heldRows[1].options==1 and heldRows[1].options[1].name=='factory_f')
+assert(N.enabled(catalog,'native_car',d.vdata),'factory compound identification must remain available')

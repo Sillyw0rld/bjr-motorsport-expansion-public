@@ -86,6 +86,20 @@ function M.buildCar(st, drive)
         c.axle[a] = {coef=coef/#ws[a],width=width,brakeF=brake+inboard/2,radius=ws[a][1].radius,abs=abs,
             driven=drive=="AWD" or drive=="4WD" or ((drive=="FWD") == (a=="F"))}
     end
+    -- Optional compiled factory tyre reference. Used only by a measured native
+    -- response calibration; absent reference or calibration retains v7 exactly.
+    local refs={}
+    for _,w in ipairs(st.nativeTyreReference or {}) do refs[w.name]=w end
+    for _,a in ipairs({'F','R'}) do
+        local coef,width,count=0,0,0
+        for _,w in ipairs(ws[a]) do
+            local ref=refs[w.name]
+            if ref and finite(ref.noLoadCoef) and ref.noLoadCoef>0 and finite(ref.tireWidth) and ref.tireWidth>0 then
+                coef,width,count=coef+ref.noLoadCoef,width+ref.tireWidth*1000,count+1
+            end
+        end
+        if count==#ws[a] then c.axle[a].reference={coef=coef/count,width=width} end
+    end
     local ae = st.aero or {}
     local ts = ae.targetSpeedKMH or 200
     assert(ts > 0, "Invalid aero reference speed")
@@ -192,7 +206,36 @@ local function loads(c,v,eta)
 end
 local function mu(c,a,n,p)
     local ax=c.axle[a]
-    return p[1]*ax.coef^p[2]*(math.max(n,1)/ax.width/5000)^(-p[3])
+    local result=p[1]*ax.coef^p[2]*(math.max(n,1)/ax.width/5000)^(-p[3])
+    local response=c.nativeAero and c.tyreResponse
+    if response and ax.reference then
+        result=result*(ax.coef/ax.reference.coef)^(response.compoundExponent-p[2])
+                     *(ax.width/ax.reference.width)^(response.widthExponent-p[3])
+    end
+    return result
+end
+-- Compare fitted tyres at the same reference loads on the final driven axles.
+function M.buildHardware(st,constants,referenceLoads)
+    local c=M.buildCar(st,st.drive)
+    local v=constants.v7 or constants.v6
+    local p=v.cornering
+    c.tyreResponse=c.nativeAero and v.native and v.native.tyreResponse
+    local normal=loads(c,40/3.6,c.nativeAero and 1 or p[4])
+    local transfer=c.mass*0.3*G*(c.hL or 0)
+    local ownLoad={F=math.max(1,normal.F-transfer),R=math.max(1,normal.R+transfer)}
+    local ref=referenceLoads or ownLoad
+    local traction={}
+    local force,drivenLoad=0,0
+    for _,a in ipairs({'F','R'}) do
+        if c.axle[a].driven then
+            traction[a]=v.accel.kt*mu(c,a,ref[a],p)
+            force=force+traction[a]*ref[a]
+            drivenLoad=drivenLoad+ref[a]
+        end
+    end
+    assert(drivenLoad>0 and force>0,'Driven tyre data unavailable')
+    return {load=ref,ownLoad=ownLoad,traction=traction,loadExponent=p[3],grip=force/drivenLoad,brake=(c.axle.F.brakeF+c.axle.R.brakeF)/c.mass,
+        power=c.peakW,mass=c.mass,drive=st.drive}
 end
 local function curves(c,p)
     local lat,brk,acc={}, {}, {}
@@ -278,6 +321,12 @@ local function curvesV6(c,p,v6)
     if nat and c.electric and nat.evEff then eff=nat.evEff
     -- native gearboxes: measured wheel/engine power per gearbox type (AWD included)
     elseif nat and nat.eff and nat.eff[c.gearType] then eff=nat.eff[c.gearType] end
+    if nat and type(nat.tyreResponse)=='table' then
+        local r=nat.tyreResponse
+        assert(finite(r.compoundExponent) and r.compoundExponent>=0 and r.compoundExponent<=2 and
+            finite(r.widthExponent) and r.widthExponent>=0 and r.widthExponent<=1,'Invalid native tyre response')
+        c.tyreResponse=r
+    end
     local nbrk=nat and nat.brake or 1
     if nat then
         f=(nat.lat or 1)/(1+(nat.q or 0)*math.max(0,(roll or 0)-(nat.r0 or 0)))

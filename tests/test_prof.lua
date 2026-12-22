@@ -32,4 +32,13 @@ do
  assert(logs2[1]:find('BJR:ME 0.5 ms: raceprepBJR 0.5') and logs2[1]:find('extensions: beamjoy_main.onUpdate 28.0, core_weather.onUpdate 2.0'),logs2[1])
  assert(written and written[1]=='/raceprep_spikes.log' and written[2]:find('beamjoy_main'),'spike file written at once')
 end
+-- meter: cumulative frame stats the rig diffs per lap; wx resets per sample
+do
+ local P3=dofile('client/lua/ge/extensions/raceprep/prof.lua')
+ P3.tick(.011);P3.tick(.012)
+ local s0=P3.sample();assert(s0.n==2 and math.abs(s0.ms-23)<.01 and s0.wx==12,tostring(s0.n))
+ P3.add('bjiRacePrep',1.5);P3.tick(.020)
+ local s1=P3.sample();assert(s1.n==3 and s1.wx==20 and s1.bkt.bjiRacePrep==1.5,tostring(s1.wx))
+ assert(P3.sample().wx==0,'wx resets on read')
+end
 print('PASS: frame-spike report names BJR:ME share; only BJR:ME handlers timed')

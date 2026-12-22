@@ -12,7 +12,9 @@ local acc = 0
 local simT = 0           -- physics time accumulated from dt (os.clock is CPU
 local ktsCache, ktsT = nil, -1 -- cached KTS tyre readback + last sample time
                          -- time and lags badly; never use it for timing)
-local rate = 0.1         -- 10 Hz
+local rate = 0.1         -- 10 Hz default
+local nativeReadback=false
+local customRate = false
 local wsCache = nil      -- per-wheel static data (name, pos, propulsed)
 local st = nil           -- rolling state for detected-condition flags
 local crIdx = nil        -- upvalue index of 'currentRoute' inside ai.updateGFX
@@ -39,11 +41,15 @@ local function planRead()
   if type(pl) ~= 'table' then return nil end
   local seg = pl.egoSeg
   local segNode = seg and pl[seg]
+  local ahead = pl[math.max(2,(seg or 1)+1)] or segNode
   return {
     tSpd = pl.targetSpeed,
     gSpd = segNode and segNode.speed or nil,
     seg = seg,
     pathN = cr.path and #cr.path or nil,
+    bankTheta = ahead and ahead.rpBankTheta,
+    bankBRaw = ahead and ahead.rpBankBRaw,
+    bankB = ahead and ahead.rpBankB,
   }
 end
 
@@ -70,11 +76,62 @@ local function jsonString(s)
   return '"' .. s .. '"'
 end
 
+local gearPending,gearReady,gearFrame,gearSeq={},{},0,0
+local function vehicleTime()
+  return obj.getSimTime and obj:getSimTime() or nil
+end
+
+function M.recordGearDecision(row,box)
+  if not buf then return end
+  gearSeq=gearSeq+1
+  gearPending[#gearPending+1]={row=row,box=box,time=vehicleTime(),frame=gearFrame}
+  row.seq=gearSeq
+end
+
+local function advanceGearDecisions()
+  gearFrame=gearFrame+1
+  if #gearPending==0 then return end
+  local now=vehicleTime()
+  local remaining=0
+  for i=1,#gearPending do
+    local p=gearPending[i]
+    if (now and p.time and now>p.time) or gearFrame>p.frame+1 then
+      p.row.nextGear=p.box.gearIndex
+      p.row.decisionSimTime=p.time
+      p.row.nextGearSimTime=now
+      gearReady[#gearReady+1]=p.row
+    else
+      remaining=remaining+1
+      gearPending[remaining]=p
+    end
+  end
+  for i=#gearPending,remaining+1,-1 do gearPending[i]=nil end
+end
+
+local function gearDecisionJson()
+  if #gearReady==0 then return '' end
+  local rows={}
+  for i,r in ipairs(gearReady) do
+    rows[i]='{"seq":'..fin(r.seq)..',"mode":'..jsonString(r.mode)
+      ..',"active":'..tostring(r.active)..',"traction":'..tostring(r.traction)
+      ..',"ribbon":'..tostring(r.ribbon)..',"candidate":'..fin(r.candidate)
+      ..',"fromGear":'..fin(r.fromGear)..',"engineRPM":'..fin(r.engineRPM)
+      ..',"wheelRPM":'..fin(r.wheelRPM)..',"ratio":'..fin(r.ratio)
+      ..',"predictedRPM":'..fin(r.predictedRPM)..',"ceiling":'..fin(r.ceiling)
+      ..',"verdict":'..jsonString(r.verdict)..',"nextGear":'..fin(r.nextGear)
+      ..',"decisionSimTime":'..fin(r.decisionSimTime,"%.6f")
+      ..',"nextGearSimTime":'..fin(r.nextGearSimTime,"%.6f")..'}'
+  end
+  gearReady={}
+  return ',"gf2Decisions":['..table.concat(rows,',')..']'
+end
+
 -- front road-wheel angle measured from node geometry (same method stock
 -- esc.lua uses): acos of the planar angle between the wheel's node pair and
 -- the car's right/forward axes, signed by the steering input direction.
--- Left-positive to match steering/yawR/sideslip (raceprepAiDrive uses the
--- same convention — verified live: si>0 = yawR>0 = left turn).
+-- Same sign as steering/yawR/sideslip (raceprepAiDrive uses it too):
+-- positive = RIGHT turn (input.lua steering = right - left; V7 logs: in
+-- 1431 of 1447 steady corner rows steer>0 loads the left wheels).
 local function wheelAngle()
   local si = input.steering or 0
   local fw = nil
@@ -100,7 +157,10 @@ local function sample(dt)
   simT = simT + dt
   acc = acc + dt
   if acc < rate then return end
-  acc = 0
+  -- Preserve the legacy cadence unless the caller requests a rate.
+  -- Keep the fractional phase at the explicit rate, but emit at most
+  -- one real physics sample per frame.
+  acc = customRate and (acc % rate) or 0
 
   local vel = obj:getVelocity()
   local dir = obj:getDirectionVector()
@@ -109,7 +169,7 @@ local function sample(dt)
   local latx = vel.x - dir.x * vl
   local laty = vel.y - dir.y * vl
   local vlat = math.sqrt(latx*latx + laty*laty)
-  if (dir.x*vel.y - dir.y*vel.x) < 0 then vlat = -vlat end -- sign: left +
+  if (dir.x*vel.y - dir.y*vel.x) < 0 then vlat = -vlat end -- sign: same as steer (+ = right)
   local sideslip = math.atan2(vlat, math.abs(vl) + 0.5)
 
   local yawR = obj.getYawAngularVelocity and obj:getYawAngularVelocity() or 0
@@ -135,6 +195,15 @@ local function sample(dt)
   end
 
   local pr = planRead()
+
+  -- ORDER kv-low: the live planner lookAheadKv on every row, read back
+  -- from the real parameter table. A dial batch that fails to re-send
+  -- the dev override shows up here as kvEff drifting mid-lap.
+  local kvEff = nil
+  if ai and ai.getParameters then
+    local okP, pp = pcall(ai.getParameters)
+    if okP and type(pp) == 'table' then kvEff = tonumber(pp.lookAheadKv) end
+  end
 
   -- road normal under the car (same call stock uses): lateral component =
   -- cross-slope/banking, longitudinal = gradient. Local-frame decomposition
@@ -218,15 +287,62 @@ local function sample(dt)
     return '[' .. table.concat(parts, ",") .. ']'
   end
 
-  -- applied (post-aids) inputs: input.state carries the last filtered value
-  -- the physics used; the aid layer's smoothed caps come via _G.rpAids.
+  -- input.state.val is the selected PRE-FILTER event request (historical
+  -- steerA therefore aliases steer on stock AI). input.steering is the
+  -- actual FILTER_AI output; neither is a measured steering rack angle.
   local ist = input.state or {}
   local function apval(ch)
     local c = ist[ch]
     return c and tonumber(c.val) or nil
   end
   local aids = _G.rpAids
+  local lawCounts = aids and aids.brakeLawCounts or {}
   local thrA, brkA, steerA = apval("throttle"), apval("brake"), apval("steering")
+  local sensor = sensors or {}
+  local ev = electrics.values
+  local native =
+    -- Native sensor values are m/s²; BeamNG AI uses -gy for forward acceleration.
+    ',"gx":' .. fin(sensor.gx) .. ',"gy":' .. fin(sensor.gy)
+    .. ',"gz":' .. fin(sensor.gz) .. ',"gx2":' .. fin(sensor.gx2)
+    .. ',"gy2":' .. fin(sensor.gy2) .. ',"gz2":' .. fin(sensor.gz2)
+    .. ',"gear":' .. (ev.gear ~= nil and jsonString(ev.gear) or "null")
+    .. ',"gearIndex":' .. fin(ev.gearIndex) .. ',"rpm":' .. fin(ev.rpm)
+  local slideFields = ''
+    .. ',"slideCutCap":' .. (aids and fin(aids.slideCutCap or 1, "%.3f") or "null")
+    .. ',"stcSeverity":' .. (aids and fin(aids.stcSeverity or 0, "%.3f") or "null")
+    .. ',"stcYawSev":' .. (aids and fin(aids.stcYawSev or 0, "%.3f") or "null")
+    .. ',"brakeAssistWheel":' .. jsonString(aids and aids.brakeAssistWheel or "")
+    .. ',"brakeAssistAmount":' .. (aids and fin(aids.brakeAssistAmount or 0, "%.4f") or "null")
+    .. ',"nativeEsc":' .. (aids and tostring(aids.nativeEsc == true) or "null")
+  local raceEscFields =
+    ',"escYawErr":' .. (aids and fin(aids.escYawErr or 0, "%.4f") or "null")
+    .. ',"escWheel":' .. jsonString(aids and aids.escWheel or "")
+    .. ',"escAmount":' .. (aids and fin(aids.escAmount or 0, "%.4f") or "null")
+    .. ',"tcTarget":' .. (aids and fin(aids.tcSlip, "%.3f") or "null")
+    .. ',"escBraking":' .. (aids and tostring(aids.escBraking or 0) or "null")
+    .. ',"tcTrim":' .. (aids and fin(aids.tcTrim or 0, "%.4f") or "null")
+  local steeringFields=',"steerFiltered":' .. (tonumber(input.steering) and fin(input.steering,"%.5f") or "null")
+    .. ((aids and aids.steerDamp) and (',"steerDampDelta":'..fin(aids.steerDampDelta or 0,"%.5f")
+      ..',"steerDampDesired":'..(aids.steerDampDesired and fin(aids.steerDampDesired,"%.5f") or "null")) or '')
+  if aids and aids.countersteerDelta~=nil then
+   steeringFields=steeringFields..',"countersteerDelta":'..fin(aids.countersteerDelta,"%.5f")
+    ..',"countersteerRateBound":'..tostring(aids.countersteerRateBound==true)
+  end
+  local racecraftFields=''
+  if aids and aids.racecraftConfigured then
+   racecraftFields=',"racecraftActive":'..tostring(aids.racecraftAids==true)
+    ..',"racecraftYawCap":'..fin(aids.racecraftYawCap or 1,"%.4f")
+    ..',"racecraftFeedCap":'..fin(aids.racecraftFeedCap or 1,"%.4f")
+    ..',"racecraftSlipMin":'..fin(aids.racecraftSlipMin or 0,"%.4f")
+    ..',"racecraftSlipMax":'..fin(aids.racecraftSlipMax or 0,"%.4f")
+  end
+  if aids and aids.racecraftExitGuard==true then
+   racecraftFields=racecraftFields..',"racecraftExitGuard":true'
+    ..',"exitGuardTarget":'..fin(aids.exitGuardTarget,"%.5f")
+    ..',"exitGuardRateCap":'..fin(aids.exitGuardRateCap,"%.5f")
+    ..',"exitGuardUtilisation":'..fin(aids.exitGuardUtilisation,"%.5f")
+  end
+  steeringFields=steeringFields..racecraftFields
   local row =
     '{"t":' .. fin(simT, "%.2f") .. ',"pos":[' .. fin(p.x, "%.1f") .. ','
     .. fin(p.y, "%.1f") .. ',' .. fin(p.z, "%.1f") .. '],"v":' .. fin(vl, "%.2f")
@@ -241,14 +357,69 @@ local function sample(dt)
     .. ',"thrA":' .. (thrA and fin(thrA, "%.3f") or "null")
     .. ',"brkA":' .. (brkA and fin(brkA, "%.3f") or "null")
     .. ',"steerA":' .. (steerA and fin(steerA, "%.3f") or "null")
+    .. steeringFields
     .. ',"slipEff":' .. (aids and fin(aids.slipEff or 0, "%.3f") or "null")
+    .. slideFields .. raceEscFields
     .. ',"stc":' .. jsonString(aids and aids.stc or "")
-    .. ',"tcSlip":' .. (aids and fin(aids.tcSlip, "%.3f") or "null")
+    .. ',"brakeLawPhase":' .. jsonString(aids and aids.brakeLawPhase or "")
+    .. ',"brakeLawReason":' .. jsonString(aids and aids.brakeLawReason or "")
+    .. ',"brakeLawTargetKind":' .. jsonString(aids and aids.brakeLawTargetKind or "")
+    .. ',"brakeLawTrafficDistance":'
+    .. (aids and fin(aids.brakeLawTrafficDistance, "%.2f") or "null")
+    .. ',"brakeLawTrafficMinProjSpeed":'
+    .. (aids and fin(aids.brakeLawTrafficMinProjSpeed, "%.2f") or "null")
+    .. ',"brakeLawTrafficTargetSpeed":'
+    .. (aids and fin(aids.brakeLawTrafficTargetSpeed, "%.2f") or "null")
+    .. ',"brakeLawTrafficClosingSpeed":'
+    .. (aids and fin(aids.brakeLawTrafficClosingSpeed, "%.2f") or "null")
+    .. ',"brakeLawSpeedMode":' .. jsonString(aids and aids.brakeLawSpeedMode or "")
+    .. ',"brakeLawRouteSpeed":'
+    .. (aids and fin(aids.brakeLawRouteSpeed, "%.2f") or "null")
+    .. ',"brakeLawRoadSpeedLimit":'
+    .. (aids and fin(aids.brakeLawRoadSpeedLimit, "%.2f") or "null")
+    .. ',"brakeLawDistance":' .. (aids and aids.brakeLawDistance and fin(aids.brakeLawDistance, "%.2f") or "null")
+    .. ',"brakeLawRequired":' .. (aids and aids.brakeLawRequired and fin(aids.brakeLawRequired, "%.2f") or "null")
+    .. ',"brakeLawMargin":' .. (aids and aids.brakeLawMargin and fin(aids.brakeLawMargin, "%.2f") or "null")
+    .. ',"brakeLawTargetSpeed":' .. (aids and aids.brakeLawTargetSpeed and fin(aids.brakeLawTargetSpeed, "%.2f") or "null")
+    .. ',"brakeLawDecel":' .. (aids and aids.brakeLawDecel and fin(aids.brakeLawDecel, "%.2f") or "null")
+    .. ',"brakeLawEnvelopeDecel":' .. (aids and aids.brakeLawEnvelopeDecel and fin(aids.brakeLawEnvelopeDecel, "%.2f") or "null")
+    .. ',"brakeLawDecelScale":' .. (aids and aids.brakeLawDecelScale and fin(aids.brakeLawDecelScale, "%.3f") or "null")
+    .. ',"brakeLawSteerK":' .. (aids and aids.brakeLawSteerK and fin(aids.brakeLawSteerK, "%.2f") or "null")
+    .. ',"brakeLawOwnsApproach":' .. ((aids and type(aids.brakeLawOwnsApproach) == "boolean")
+      and tostring(aids.brakeLawOwnsApproach) or "null")
+    .. ',"brakeLawBrake":' .. (aids and aids.brakeLawBrake and fin(aids.brakeLawBrake, "%.3f") or "null")
+    .. ',"brakeLawTrafficBeyond":' .. ((aids and type(aids.brakeLawTrafficBeyond) == "boolean")
+      and tostring(aids.brakeLawTrafficBeyond) or "null")
+    .. ',"brakeLawRingHorizon":' .. (aids and aids.brakeLawRingHorizon and fin(aids.brakeLawRingHorizon, "%.2f") or "null")
+    .. ',"gearFloorCfg":' .. ((aids and type(aids.gearFloorCfg) == "boolean") and tostring(aids.gearFloorCfg) or "null")
+    .. ',"gearFloorCurv":' .. (aids and aids.gearFloorCurv and fin(aids.gearFloorCurv, "%.5f") or "null")
+    .. ',"gearFloorDbg":' .. jsonString(aids and aids.gearFloorDbg or "")
+    .. ',"gearFloorWant":' .. (aids and aids.gearFloorWant and fin(aids.gearFloorWant, "%d") or "null")
+    .. ',"gearFloorMin":' .. (aids and aids.gearFloorMin and fin(aids.gearFloorMin, "%d") or "null")
+    .. ',"minGearIndex":' .. (aids and aids.gearFloorMinIdx and fin(aids.gearFloorMinIdx, "%d") or "null")
+    .. ',"gearFloorType":' .. jsonString(aids and aids.gearFloorType or "")
+    .. ',"gearFloorRpm":' .. (aids and aids.gearFloorRpm and fin(aids.gearFloorRpm, "%.0f") or "null")
+    .. ',"brakeLawCounts":{' .. '"approach":' .. (lawCounts.approach or 0)
+    .. ',"brake":' .. (lawCounts.brake or 0) .. ',"trail":' .. (lawCounts.trail or 0)
+    .. ',"turn":' .. (lawCounts.turn or 0) .. ',"exit":' .. (lawCounts.exit or 0)
+    .. ',"traffic":' .. (lawCounts['passthrough:traffic'] or 0)
+    .. ',"cap":' .. (lawCounts['passthrough:cap'] or 0)
+    .. ',"no-plan":' .. (lawCounts['passthrough:no-plan'] or 0)
+    .. ',"no-env":' .. (lawCounts['passthrough:no-env'] or 0)
+    .. ',"low-speed":' .. (lawCounts['passthrough:low-speed'] or 0)
+    .. ',"native-brake":' .. (lawCounts['passthrough:native-brake'] or 0)
+    .. ',"teleport":' .. (lawCounts['passthrough:teleport'] or 0)
+    .. ',"reset":' .. (lawCounts['passthrough:reset'] or 0)
+    .. ',"no-ai-input":' .. (lawCounts['passthrough:no-ai-input'] or 0) .. '}'
+    .. ',"tcSlip":' .. (aids and fin(aids.slipEff, "%.3f") or "null")
     .. ',"absSlip":' .. (aids and fin(aids.absSlip, "%.3f") or "null")
     .. ',"tcLoadMin":' .. (aids and fin(aids.tcLoadMin, "%.3f") or "null")
     .. ',"minSpeed":' .. (aids and fin(aids.minSpeed, "%.2f") or "null")
     .. ',"stcErr":' .. (aids and fin(aids.stcErr, "%.3f") or "null")
     .. ',"stcSlip":' .. (aids and fin(aids.stcSlip, "%.3f") or "null")
+    .. ',"stcMuEff":' .. (aids and fin(aids.stcMuEff, "%.3f") or "null")
+    .. ',"stcGateEff":' .. (aids and fin(aids.stcGateEff, "%.4f") or "null")
+    .. ',"stcOffEff":' .. (aids and fin(aids.stcOffEff, "%d") or "null")
     .. ',"stcRelease":' .. (aids and fin(aids.stcRelease, "%.3f") or "null")
     .. ',"stcReleaseTime":'
     .. (aids and fin(aids.stcReleaseTime, "%.3f") or "null")
@@ -264,6 +435,7 @@ local function sample(dt)
     .. ',"tSpd":' .. (pr and fin(pr.tSpd or 0, "%.2f") or "null")
     .. ',"gSpd":' .. (pr and fin(pr.gSpd or 0, "%.2f") or "null")
     .. ',"seg":' .. (pr and fin(pr.seg, "%d") or "null")
+    .. ',"kvEff":' .. (kvEff and fin(kvEff, "%.4f") or "null")
     .. ',"grad":' .. (grad and fin(grad) or "null")
     .. ',"xsl":' .. (crossl and fin(crossl) or "null")
     .. ',"tc":' .. jsonString((aids and aids.clip) or M.lastClip or "")
@@ -274,14 +446,47 @@ local function sample(dt)
            or (electrics.values.escActive and 1 or 0), "%d")
     .. ',"tyreT":' .. (ktsCache and flatArr(ktsCache.t) or "null")
     .. ',"tyreC":' .. (ktsCache and flatArr(ktsCache.c) or "null")
-    .. ',"w":[' .. wheelsCsv .. ']}'
+    .. ',"w":[' .. wheelsCsv .. ']'
+  row = row .. native
+    .. ',"thrRiseEff":' .. (aids and fin(aids.thrRiseEff, "%.3f") or "null")
+    .. ',"exitBlendOn":' .. (aids and fin(aids.exitBlendOn, "%d") or "null")
+    .. ',"gearFloor2Curv":' .. (aids and fin(aids.gearFloor2Curv, "%.5f") or "null")
+    .. ',"gearFloor2Phase":' .. jsonString(aids and aids.gearFloor2Phase or "")
+    .. ',"bankTheta":' .. (pr and fin(pr.bankTheta, "%.3f") or "null")
+    .. ',"bankBRaw":' .. (pr and fin(pr.bankBRaw, "%.4f") or "null")
+    .. ',"bankB":' .. (pr and fin(pr.bankB, "%.4f") or "null") .. gearDecisionJson() .. '}'
+  local drive=package.loaded.raceprepAiDrive
+  if drive and drive.racecraftDiagnostics==true then
+   local observer=require('common/raceprep/racecraftDiagnostics')
+   local devices=powertrain and powertrain.getDevices and powertrain.getDevices() or {}
+   local ok,extra=pcall(function()
+    local snapshot=observer.snapshot(wheels and wheels.wheels,devices,drive._diagnosticBrakes,aids)
+    local c=snapshot and snapshot.controller
+    if not nativeReadback and c and c.ageFrames==0 and c.nTSpd and c.nPidErr and c.nPidOut and c.nAggr and c.nLim~='unobserved' and log then
+     local patch=package.loaded.raceprepAiPatch
+     local modelOn=patch and patch.modelAppliedPedalEnabled and patch.modelAppliedPedalEnabled() or false
+     log('I','AscensionAI',string.format('native throttle veh %s nTSpd=%.3f nLim=%s nPidErr=%.3f nPidOut=%.3f nAggr=%.3f',
+      tostring(obj:getID()),c.nTSpd,c.nLim,c.nPidErr,c.nPidOut,c.nAggr)..' nativeModelAppliedPedal='..tostring(modelOn)..' drive='..tostring(drive.nativeModelAppliedPedal==true))
+     nativeReadback=true
+    end
+    return jsonEncode(snapshot)
+   end)
+   row=row:sub(1,-2)..',"racecraftDiagnostics":'..(ok and extra or '{"error":"diagnostic-encode"}')..'}'
+  end
   buf[#buf + 1] = row
   if #buf > cap then table.remove(buf, 1) end
 end
 
 M.start = function(opts)
   opts = opts or {}
+  local drive=package.loaded.raceprepAiDrive
+  if drive and drive.resetBrakeLawTelemetry then drive.resetBrakeLawTelemetry() end
+  local hz = tonumber(opts.sampleHz)
+  nativeReadback=false
+  customRate = hz ~= nil and hz >= 1 and hz <= 60
+  rate = customRate and 1 / hz or 0.1
   buf = {}
+  gearPending,gearReady,gearFrame,gearSeq={},{},0,0
   acc = 0
   simT = 0
   wsCache = nil
@@ -297,18 +502,31 @@ M.start = function(opts)
   M.understeerK = opts.understeerK
   M.mu = opts.mu
   M.capThr, M.capBrk = 1, 1
+  if log then
+   local keys=drive and drive.regressionReadback and drive.regressionReadback()
+   local kts=package.loaded['vehicle/extensions/ascensionAiKts'] or package.loaded.ascensionAiKts
+    or (extensions and rawget(extensions,'ascensionAiKts'))
+   log('I','AscensionAI','telem start veh '..tostring(obj and obj.getID and obj:getID() or '?')
+    ..' slideDepthAids='..tostring(keys and keys.slideDepthAids)
+    ..' brakeLearning='..tostring(keys and keys.brakeLearning)
+    ..' aiKtsTyreType='..tostring(keys and keys.aiKtsTyreType)
+    ..' ktsTypeApplied='..tostring(kts and kts.appliedTyreType)
+    ..(drive and drive.racecraftDiagnostics==true and ' racecraftDiagnostics=true' or ''))
+  end
   return "telem on"
 end
 
 M.stop = function()
   local n = buf and #buf or 0
   buf = nil
+  gearPending,gearReady={},{}
   return n
 end
 
 -- armed = recording: other modules (raceprepAiDrive's _G.rpAids channel)
 -- gate their publish work on this so an unarmed recorder costs nothing.
 M.isArmed = function() return buf ~= nil end
+M.elapsedTime = function() return buf and simT or nil end
 
 -- drain: serialize buffered rows into a GE global via the bridge. Chunks if
 -- needed so a single queueGameEngineLua call stays small.
@@ -318,8 +536,8 @@ M.drain = function()
   for i = 1, n, 60 do
     local chunk = table.concat(buf, ",", i, math.min(i + 59, n))
     obj:queueGameEngineLua(
-      string.format('__rpTelem=(__rpTelem or {}) __rpTelem[%s]='
-        .. '(__rpTelem[%s] or "")..[=[%s,]=]',
+      string.format("local rows=rawget(_G,'__rpTelem') or {};rawset(_G,'__rpTelem',rows) "
+        .. 'rows[%s]=(rows[%s] or "")..[=[%s,]=]',
         tostring(obj:getID()), tostring(obj:getID()), chunk))
   end
   buf = {}
@@ -327,6 +545,7 @@ M.drain = function()
 end
 
 M.updateGFX = function(dt)
+  if buf then advanceGearDecisions() end
   local ok, err = pcall(sample, dt)
   if not ok then buf = nil end -- fail closed
 end

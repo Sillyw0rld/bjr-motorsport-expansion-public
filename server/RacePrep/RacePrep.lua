@@ -1809,7 +1809,7 @@ features.factoryRating=function(car)
  if key then return ratings.entries[key] end
  -- a saved setup is named after its file, not its factory config: use the
  -- closest factory parts, as the client does (it refused Ready forever)
- local base,baseKey=AnchorSelection.select(ratingSeed or {},e.model,e.config,e.parts)
+ local base,baseKey=AnchorSelection.select(ratingSeed or {},e.model,e.config,e.parts,RatingIdentity.hash)
  return base and (ratings.entries[baseKey] or base)
 end
 function RacePrepAutoRatingTick()

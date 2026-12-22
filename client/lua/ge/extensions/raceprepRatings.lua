@@ -52,6 +52,8 @@ local originalDisplayOptions
 local originalSortFunction
 local grouping
 local originalClassGrouping
+local clustering
+local originalClusterTile
 local selectorDirty=true
 local autoStatuses={}
 function M.autoRatings(p) autoStatuses={};for _,r in ipairs(p.items or {})do autoStatuses[r.model]=r.status end;selectorDirty=true end
@@ -68,18 +70,20 @@ local function rawOf(e,field)
     local r=type(e)=='table' and type(e.raw)=='table' and tonumber(e.raw[field])
     return r or (type(e)=='table' and tonumber(e[field])) or nil
 end
+local function tuningBonus(entry,model,vd,rpi)
+    local policy=require('ge/extensions/raceprep/tuningPolicy')
+    local base=require('ge/extensions/raceprep/anchorSelection').presentationBase(seed,model,entry.config,vd and vd.activeParts or entry.parts,identity.hash)
+    if vd and not base then
+        local bonus,_,share=policy.bonus(vd,rpi)
+        return bonus,share
+    end
+    local info=require('common/raceprep/engineSelection').catalog().models[model]
+    return policy.catalogBonus(base and base.parts or entry.parts,info and info.raceParts,rpi)
+end
 local function withPotential(entry,model,vd)
     if not entry then return nil end
-    local policy=require('ge/extensions/raceprep/tuningPolicy')
     local rpi=rawOf(entry,'pi')
-    local bonus,share
-    if vd then
-        local ignored
-        bonus,ignored,share=policy.bonus(vd,rpi)
-    else
-        local info=require('common/raceprep/engineSelection').catalog().models[model]
-        bonus,share=policy.catalogBonus(entry.parts,info and info.raceParts,rpi)
-    end
+    local bonus,share=tuningBonus(entry,model,vd,rpi)
     -- Race weight reduction earns a Forza-style extra share (raceprep/weight)
     local weightShare=require('ge/extensions/raceprep/weight').bonusShare(entry.parts)
     -- Other clients use the exact bonus metadata reported by this car's owner,
@@ -121,6 +125,14 @@ local function withPotential(entry,model,vd)
     return out
 end
 
+-- A generated or modded loaner can be booked before there is a vehicle
+-- ID. Only the exact mounted fit can supply the on-car tuning potential.
+function M.getCareerFittedRating(entry)
+    if not Frontend.isCareer() or not entry or not entry.contentRevision or entry.native then return end
+    local data=require('ge/extensions/raceprep/career/modContent').ratingData(entry)
+    if data then return withPotential(entry,entry.model,data) end
+end
+
 local function vehicle(id)
     return getObjectByID and getObjectByID(id) or be:getObjectByID(id)
 end
@@ -139,9 +151,7 @@ local function mpVehicle(id)
     if Frontend.isCareer() then return {isLocal=Frontend.host().own(id),ownerID=0,serverVehicleString="0-"..tostring(id)} end
     return MPVehicleGE and MPVehicleGE.getVehicleByGameID and MPVehicleGE.getVehicleByGameID(id)
 end
-local function isLocal(id)
-    local v=mpVehicle(id)
-    if v and v.isLocal==true then return true end
+local function isCareerRaceAI(id)
     if Frontend.isCareer() then
         -- package.loaded only (see rubberLine): indexing
         -- extensions.raceprep_career_racing extension-loads racing.lua
@@ -150,13 +160,75 @@ local function isLocal(id)
         local R=package.loaded['ge/extensions/raceprep/career/racing']
          or package.loaded['raceprep/career/racing']
         if R and R.isRaceAI and R.isRaceAI(id) then return true end
+        local academy=package.loaded['ge/extensions/raceprep/career/academyCar']
+        if academy and academy.isRaceAI and academy.isRaceAI(id) then return true end
+        local drag=package.loaded['ge/extensions/raceprep/career/drag']
+        if drag and drag.isRaceAI and drag.isRaceAI(id) then return true end
     end
+    return false
+end
+-- An inventory car can be parked while its owner is on foot. This grants
+-- rating collection only. Editing and driving still use the host's seat.
+local function parkedCareerCar(id)
+    if not Frontend.isCareer() or not Frontend.host().ready() then return false end
+    local inv=career_modules_inventory
+    if not (inv and inv.getInventoryIdFromVehicleId and inv.getVehicleIdFromInventoryId and inv.getVehicles) then return false end
+    local slot=inv.getInventoryIdFromVehicleId(id)
+    if not slot or inv.getVehicleIdFromInventoryId(slot)~=id then return false end
+    local cars=inv.getVehicles()
+    local car=cars and cars[slot]
+    if not car or car.owned~=true or car.loanType or car.owningOrganization then return false end
+    local d=core_vehicle_manager.getVehicleData(id)
+    return d and d.vdata and d.vdata.model==car.model
+end
+local function isLocal(id)
+    local v=mpVehicle(id)
+    if v and v.isLocal==true then return true end
+    if isCareerRaceAI(id) or parkedCareerCar(id) then return true end
     return not v or v.isLocal==true
 end
 local function configKey(d)
     local fn=d.config and d.config.partConfigFilename
+    if type(fn)=='string' and fn:find('ascension/workshop/',1,true) and Frontend.isCareer() then
+        local model,trim=fn:match('^/?temp/ascension/workshop/([^/]+)/ascension_([^/]+)%.pc$')
+        if model and model==d.vdata.model then return trim end
+    end
+    if type(fn)=='string' and fn:find('ascension/class-builds/',1,true) and Frontend.isCareer() then
+        local model,trim=fn:match('^/?settings/ascension/class%-builds/preview/([^/]+)/ascension_([^/]+)%.pc$')
+        if not model then
+            model,trim=fn:match('^/?settings/ascension/class%-builds/([^/]+)/%x%x%x%x%x%x%x%x/ascension_([^/]+)%.pc$')
+        end
+        if model and model==d.vdata.model then return trim end
+    end
     if type(fn)=="string" then return fn:match('([^/\\]+)%.pc$') or 'default' end
     return 'default'
+end
+-- An official race trim already includes its adjustable hardware in the
+-- published PI. Compare the complete fitted key (including donor identity),
+-- never just the .pc name or a cooling-neutral upgrade fingerprint.
+local stockParts
+local function careerStock(i)
+    if not Frontend.isCareer() then return end
+    local name=i.model..'/'..i.config
+    local key=seed.baselines and seed.baselines[name]
+    local ref=key and seed.entries[key]
+    if not (ref and ref.native and ref.pi) then return end
+    local hardware=ref.factoryHardware
+    if not hardware and ref.source=='measured' then
+        stockParts=stockParts or jsonReadFile('/lua/ge/extensions/raceprep/career/native-stock-parts.json') or {}
+        hardware=stockParts[key]
+    end
+    if hardware and i.key==name..'/'..hardware then return ref end
+end
+local function stockView(entry,stock)
+    local out={}
+    for k,v in pairs(entry) do out[k]=v end
+    for _,k in ipairs({'pi','pi_speed','pi_technical','class','raw'}) do out[k]=stock[k] end
+    return out
+end
+local function fitted(entry,i)
+    if entry and i.stock then return stockView(entry,i.stock) end
+    return withPotential(entry,i.model,i.bundle.vdata)
 end
 local function currentIdentity(id)
     local d=core_vehicle_manager.getVehicleData(id)
@@ -167,8 +239,11 @@ local function currentIdentity(id)
     local model=d.vdata.model or (vehicle(id) and vehicle(id).JBeam)
     if not model then return end
     local parts=d.vdata.activeParts or identity.flatten(d.config.partsTree)
-    local out={model=model,config=configKey(d),parts=parts,
-        key=identity.key(model,configKey(d),parts),bundle=d,vdata=d.vdata}
+    local saved=savedRatings[model.."/"..configKey(d)]
+    local ratedParts=model=='bastion' and require('ge/extensions/raceprep/eagleSwap').ratingParts(d.vdata,parts) or parts
+    local out={model=model,config=configKey(d),parts=parts,savedFrom=saved and saved.savedFrom,
+        key=identity.key(model,configKey(d),ratedParts),bundle=d,vdata=d.vdata}
+    out.stock=careerStock(out)
     identities[id]=out
     return out
 end
@@ -180,6 +255,11 @@ function M.getConfig(model,config)
     if key and entries[key] then return withPotential(entries[key],model) end
     local c=core_vehicles and core_vehicles.getConfig(model,config)
     return c and c.RacePrepRating
+end
+-- A VM can report its dry mass before fuel and restored node masses
+-- arrive. Invalidate only live shop figures, including late replies.
+function M.refreshLiveCar(id)
+    liveRequests[id],liveSnapshots[id],liveAsked[id]=nil,nil,nil
 end
 function M.onLiveSnapshot(id,token,data)
     if liveRequests[id]~=token then return end
@@ -217,14 +297,35 @@ function M.getCarData(id)
     if isWalkingAvatar(id,d) then return end
     local rev=d and d.vdata and tostring(d.vdata)
     if M.carStatics[id] and rev and M.carStatics[id]._rev and M.carStatics[id]._rev~=rev then M.carStatics[id]=nil end
-    if not M.carStatics[id] and not pending[id] and not requests[id] then M.getStats(id) end
+    if not M.carStatics[id] and not pending[id] and not requests[id] then
+        -- A long mission intro or a late inventory link can outlast the 30 s
+        -- spawn retry. Native stats need the initial rating.
+        -- collect sets vehicles before compilation, so a failure stays bounded.
+        if not M.vehicles[id] and (isCareerRaceAI(id) or parkedCareerCar(id)) then
+            pending[id]=clock
+        else
+            M.getStats(id)
+        end
+    end
     return M.carStatics[id]
 end
+function M.buildHardware(st,referenceLoads)
+    return rating.buildHardware(st,constants,referenceLoads)
+end
+local staleContent,stale
 function M.getVehicle(id)
     local i,avatar=currentIdentity(id)
     if avatar then return end
     if not i then return nil,"Choose a car first" end
-    return withPotential(entries[i.key],i.model,i.bundle.vdata),not entries[i.key] and (M.statuses[id] or "Waiting for car rating") or nil
+    if entries[i.key] and staleContent and staleContent(entries[i.key],i.model,i.config,i.parts) then
+        return nil,'Waiting for current fitted car rating'
+    end
+    local entry=entries[i.key]
+    if entry and (require('common/raceprep/nativePackages').selection(i.model,i.parts)
+        or require('ge/extensions/raceprep/anchorSelection').factory(seed,i.model,i.config,i.parts,identity.hash)) and stale(entry,i.model,i.config,i.parts) then
+        return nil,'Waiting for current fitted car rating'
+    end
+    return fitted(entry,i),not entries[i.key] and (M.statuses[id] or "Waiting for car rating") or nil
 end
 --- rating of one car on the server, by BeamMP's "playerID-vid" id (BJR's
 --- player list shows one row per car; its own label is per model)
@@ -273,11 +374,16 @@ end
 -- was built) cancels; only the change from the parts is estimated. Stock
 -- formula values ship in the seed ("formula").
 local function anchorBase(model,config,parts)
-    return require('ge/extensions/raceprep/anchorSelection').select(seed,model,config,parts)
+    local saved=savedRatings[model..'/'..tostring(config)]
+    return require('ge/extensions/raceprep/anchorSelection').select(seed,model,saved and saved.savedFrom or config,parts,identity.hash)
 end
 M.anchorBase=anchorBase
+function M.ratingVars(model,config,parts,savedFrom)
+    local base,_,pilot=anchorBase(model,config,parts)
+    return require('ge/extensions/raceprep/factoryEngine').vars(model,config,savedFrom,pilot and base.config)
+end
 local function anchor(e,model,config,parts)
-    local base,key=anchorBase(model,config or e.config,parts or e.parts)
+    local base,key,control=anchorBase(model,config or e.config,parts or e.parts)
     if not base then
         if type(e.raw)~='table' then
             e.raw={pi=e.pi,pi_speed=e.pi_speed,pi_technical=e.pi_technical}
@@ -290,7 +396,7 @@ local function anchor(e,model,config,parts)
     end
     local raw={}
     for _,f in ipairs({'pi','pi_speed','pi_technical'}) do
-        local b,fb,ef=rawOf(base,f),tonumber(base.formula[f]),rawOf(e,f)
+        local b,fb,ef=rawOf(base,f),tonumber((control or base.formula)[f]),rawOf(e,f)
         if b and fb and ef then
             raw[f]=math.floor(b+(ef-fb)+0.5)
             e[f]=rating.curve(raw[f],constants or false)
@@ -312,16 +418,68 @@ function M.factoryRating(id)
 end
 
 -- a blind computed entry that can now be anchored is recomputed
-local function stale(e,model,config,parts)
+local function contentRevision(model,config,parts)
+    if Frontend.isCareer() then return require('ge/extensions/raceprep/career/modContent').revision(model,config,parts) end
+end
+staleContent=function(e,model,config,parts)
+    if e and Frontend.isCareer() then
+        local content=require('ge/extensions/raceprep/career/modContent')
+        config=config or e.config
+        if content.source(model,config) then
+            local revision=content.revision(model,config,parts or e.parts)
+            return not revision or revision~=e.contentRevision or e.ratingRevision~=(constants and constants.rawRevision)
+        end
+    end
+end
+-- Only previously amplified native engines can replay an unsafe scale.
+-- Leave stock, Automation, package and server cache keys alone.
+local function checkNativeUplift(model,parts,scales)
+    if type(scales)~='table' or not Frontend.isCareer() then return false end
+    for _,scale in pairs(scales) do
+        if (tonumber(scale) or 0)>1 then
+            return not require('common/raceprep/nativePackages').selection(model,parts)
+        end
+    end
+    return false
+end
+local function potentialKey(model,config,parts,scales)
+    local base,key=require('ge/extensions/raceprep/anchorSelection').factory(seed,model,config,parts,identity.hash)
+    local version=base and 'native-seed-v1:' or '2.33.0:'
+    if require('common/raceprep/nativePackages').selection(model,parts) then version='native-seed-packages-c1:' end
+    if model=='sbr' and require('ge/extensions/raceprep/nativeStageFits').aero(model,parts) then version='native-sbr-aero-1:' end
+    if checkNativeUplift(model,parts,scales) then version=version..'block-1:' end
+    -- A career can outlive a factory remeasurement. The published PI
+    -- and parts key may both stay fixed while the fitted PI changes.
+    if base and Frontend.isCareer() then
+        local fields={key}
+        for _,field in ipairs({'pi','pi_speed','pi_technical'}) do
+            fields[#fields+1]=tostring(rawOf(base,field))
+            fields[#fields+1]=tostring(base.formula[field])
+        end
+        version=version..table.concat(fields,':')..':'
+    end
+    return identity.hash({enginePotential=version..require('ge/extensions/raceprep/setupLibrary').signature(require('common/raceprep/engineSelection').settings())})
+end
+stale=function(e,model,config,parts)
+    if staleContent(e,model,config,parts) then return true end
     if not e or e.source~='computed' then return false end
     if e.ratingRevision~=(constants and constants.rawRevision) then return true end
     -- Shipped factory identities already have a canonical rating; no live
     -- re-anchoring may replace their calibrated, protected values.
     if e.native and parts and seed.entries[identity.key(model,config,parts)] then return false end
-    if e.enginePotential~=identity.hash({enginePotential='2.33.0:'..require('ge/extensions/raceprep/setupLibrary').signature(require('common/raceprep/engineSelection').settings())}) then return true end
+    if e.enginePotential~=potentialKey(model,config,parts,e.nativeEngineScales) then return true end
     -- Legacy servers do not retain anchorKey. Keep their cache policy until
     -- a coordinated seed migration, rather than recollecting on every sync.
     return not e.anchored and anchorBase(model,config or e.config,parts or e.parts)~=nil
+end
+-- The garage also keeps a copy for cars in storage. Check it even
+-- when no live vehicle is available to supply a replacement rating.
+function M.needsFactoryRefresh(e)
+    if not (e and e.source=='computed' and e.model and e.config and e.parts and Frontend.isCareer()) then return false end
+    if checkNativeUplift(e.model,e.parts,e.nativeEngineScales) then return stale(e,e.model,e.config,e.parts) end
+    if not e.anchored then return false end
+    if not require('ge/extensions/raceprep/anchorSelection').factory(seed,e.model,e.config,e.parts,identity.hash) then return false end
+    return stale(e,e.model,e.config,e.parts)
 end
 local function publish(id,i,e)
     if not serverReady or (not Frontend.isCareer() and not TriggerServerEvent) or not isLocal(id) then return end
@@ -330,8 +488,13 @@ local function publish(id,i,e)
     if not sid and MPVehicleGE and MPVehicleGE.getServerVehicleID then sid=MPVehicleGE.getServerVehicleID(id) end
     if not sid then return end
     local owner=tostring(v and v.ownerID or sid:match('^(%d+)%-'))
-    local _,_,share=require('ge/extensions/raceprep/tuningPolicy').bonus(i.bundle.vdata,e.pi)
-    local weightShare=require('ge/extensions/raceprep/weight').bonusShare(i.parts)
+    local share,weightShare=0,0
+    if i.stock then
+        e=stockView(e,i.stock)
+    else
+        share=select(2,tuningBonus(e,i.model,i.bundle.vdata,rawOf(e,'pi')))
+        weightShare=require('ge/extensions/raceprep/weight').bonusShare(i.parts)
+    end
     if not i.carName then
         if not modelNames[i.model] then
             local info=core_vehicles and core_vehicles.getModel and core_vehicles.getModel(i.model)
@@ -347,10 +510,10 @@ local function publish(id,i,e)
     share,weightShare=r4(share),r4(weightShare)
     local meta={tuningShare=share,weightShare=weightShare,carName=i.carName}
     local confirmed=M.remoteVehicles[owner];local got=e.presentation
-    if confirmed and confirmed[sid]==i.key and got and same(got.tuningShare,share) and same(got.weightShare,weightShare) and got.carName==meta.carName then return end
+    if (not e.contentRevision or (serverCopy[i.key] and serverCopy[i.key].contentRevision==e.contentRevision)) and confirmed and confirmed[sid]==i.key and got and same(got.tuningShare,share) and same(got.weightShare,weightShare) and got.carName==meta.carName then return end
     -- safety net: an identical report goes out at most once a minute, whatever
     -- keeps the server's copy from matching (the parts list is large)
-    local sig=i.key..'|'..share..'|'..weightShare..'|'..tostring(e.pi)..'|'..tostring(e.enginePotential)
+    local sig=i.key..'|'..tostring(e.contentRevision)..'|'..share..'|'..weightShare..'|'..tostring(e.pi)..'|'..tostring(e.enginePotential)
     local last=lastPublish[sid]
     if last and last.sig==sig and clock-last.at<60 then return end
     lastPublish[sid]={sig=sig,at=clock}
@@ -363,7 +526,20 @@ local function publish(id,i,e)
     end
     sendFull[sid]=nil
     require('ge/extensions/raceprep/net').send('RacePrepComputedRating',jsonEncode({model=i.model,config=i.config,parts=i.parts,
-        serverVehicleID=tostring(sid),pi=e.pi,pi_speed=e.pi_speed,pi_technical=e.pi_technical,raw=e.raw,ratingRevision=e.ratingRevision,enginePotential=e.enginePotential,nativeEngineScales=e.nativeEngineScales,anchored=e.anchored==true,presentation=meta}))
+        serverVehicleID=tostring(sid),pi=e.pi,pi_speed=e.pi_speed,pi_technical=e.pi_technical,raw=e.raw,ratingRevision=e.ratingRevision,contentRevision=e.contentRevision,enginePotential=e.enginePotential,nativeEngineScales=e.nativeEngineScales,anchored=e.anchored==true,presentation=meta}))
+end
+local function modelCaption(m,suffix)
+    local name=decoratedModels[m].Name or m.key
+    -- During career the seat notification joins this name to the trim.
+    -- The default model's rating may differ from the purchased trim's PI.
+    if Frontend.isCareer() then
+        if career_career and career_career.isActive and career_career.isActive() then return name end
+        -- An away visit suspends the native career. Its clock still checks
+        -- that this level and profile belong to the travelling driver.
+        local clock=package.loaded['ge/extensions/raceprep/career/clock']
+        if clock and clock.awayHome and clock.awayHome() then return name end
+    end
+    return name..'  ['..suffix..']'
 end
 local function decorate(model)
     local single, count, default, factory, factoryCount
@@ -376,6 +552,12 @@ local function decorate(model)
         local e=baseline and entries[baseline]
         if not e then
             local saved=savedRatings[key]
+            if saved and saved.eagleSource then
+                local pilot=require('ge/extensions/raceprep/eagleSwap')
+                local source=pilot.ratingSource()
+                -- Pre-fix setup records applied the Bastion's native scale to the donor.
+                if saved.eagleSource~=source or (source==pilot.digest and saved.nativeEngineScales) then saved=nil end
+            end
             if saved and (saved.source=='admin' or saved.ratingRevision==(constants and constants.rawRevision))then e=saved end
         end
         if not e and candidates[key] then
@@ -408,17 +590,50 @@ local function decorate(model)
     if model and model.model and shown then
         local m=model.model
         if not decoratedModels[m] then decoratedModels[m]={Name=m.Name,performance=m['Performance Class']} end
-        m.Name=(decoratedModels[m].Name or m.key)..'  ['..badge(shown)..']'
+        m.Name=modelCaption(m,badge(shown))
         m['Performance Class']=shown.class
     end
     if model and model.model and not shown then
         local m=model.model
         if not decoratedModels[m]then decoratedModels[m]={Name=m.Name,performance=m['Performance Class']}end
         local status=autoStatuses[m.key]=='rating'and 'Rating…'or'Not rated yet'
-        m.Name=(decoratedModels[m].Name or m.key)..'  [— '..status..']';m.RacePrepRatingStatus=status
+        m.Name=modelCaption(m,'— '..status);m.RacePrepRatingStatus=status
     end
     return model
 end
+-- A car tile in the vehicle selector holds the configurations of one group
+-- (one class when grouped by Performance Class). Its badge covers exactly
+-- those: one rating, or the lowest and highest PI. The model's own badge is
+-- its default configuration, which may belong to another class entirely.
+local function rangeBadge(list)
+    local lo,hi
+    for _,e in ipairs(list) do
+        if not lo or e.pi<lo.pi then lo=e end
+        if not hi or e.pi>hi.pi then hi=e end
+    end
+    if not lo then return nil end
+    if lo.pi==hi.pi then return badge(lo) end
+    if lo.class==hi.class then return string.format('%s %d–%d',lo.class,lo.pi,hi.pi) end
+    -- two classes: one mirrored tag, low class left, high class right (E 230 | 556 B)
+    return string.format('%s %d | %d %s',lo.class,lo.pi,hi.pi,hi.class)
+end
+M.rangeBadge=rangeBadge
+local function badgeTile(tile,items)
+    if type(tile)~='table' or type(tile.name)~='string' or type(items)~='table' then return tile end
+    if Frontend.isCareer() and career_career and career_career.isActive and career_career.isActive() then return tile end
+    local list={}
+    for _,c in pairs(items.configsByKey or {}) do
+        if type(c)=='table' and type(c.RacePrepRating)=='table' and tonumber(c.RacePrepRating.pi) then list[#list+1]=c.RacePrepRating end
+    end
+    local b=rangeBadge(list)
+    local rated=tile.name:find('  %[[EDCBASRPX] %d+[^%]]*%]$')
+    -- an unrated tile keeps its status caption ("Not rated yet"), never another tile's rating
+    if rated then tile.name=tile.name:sub(1,rated-1)
+    elseif b then tile.name=tile.name:gsub('  %[— [^%]]*%]$','') end
+    if b then tile.name=tile.name..'  ['..b..']' end
+    return tile
+end
+M.badgeTile=badgeTile
 local function decorateBJI(catalogue)
     for _,model in pairs(catalogue or {}) do
         if type(model)=='table' and type(model.configs)=='table' then
@@ -498,6 +713,14 @@ function M.decorateSelector()
             for i,class in ipairs(rating.classes) do if c==class then return 'Class '..class,i end end
             return c or 'Unrated',99
         end
+        -- car tiles (clusters) are built here since BeamNG 0.41; optional
+        local ok,module=pcall(require,'/lua/ge/extensions/ui/vehicleSelector/tileClustering')
+        if ok and type(module)=='table' and type(module.createTileFromClusteredItems)=='function' then
+            clustering=module
+            originalClusterTile=clustering.createTileFromClusteredItems
+            M.clusterTileWrapper=function(items,group,mode) return badgeTile(originalClusterTile(items,group,mode),items) end
+            clustering.createTileFromClusteredItems=M.clusterTileWrapper
+        end
         local sorting=require('/lua/ge/extensions/ui/vehicleSelector/tileSorting')
         originalSortFunction=sorting.getSortFunction
         M.sortWrapper=function(mode)
@@ -505,8 +728,9 @@ function M.decorateSelector()
             return function(a,b)
                 local ea=a.model_key and a.config_key and M.getConfig(a.model_key,a.config_key)
                 local eb=b.model_key and b.config_key and M.getConfig(b.model_key,b.config_key)
-                local pa=(ea and ea.pi) or tonumber((a.name or ''):match('%[[A-Z] (%d+)%]')) or 1000
-                local pb=(eb and eb.pi) or tonumber((b.name or ''):match('%[[A-Z] (%d+)%]')) or 1000
+                -- car tiles sort by the lowest PI in their badge ("A 601–671")
+                local pa=(ea and ea.pi) or tonumber((a.name or ''):match('%[[A-Z] (%d+)')) or 1000
+                local pb=(eb and eb.pi) or tonumber((b.name or ''):match('%[[A-Z] (%d+)')) or 1000
                 if pa==pb then return (a.name or '')<(b.name or '') end
                 return pa<pb
             end
@@ -568,10 +792,11 @@ local stats,statsRequests,shadowFailRev={},{},{}
 function M.rememberSavedSetup(id,name)
     local i=currentIdentity(id)
     if not i or type(name)~='string' or name=='' then return false end
-    local e=withPotential(entries[i.key],i.model,i.bundle.vdata)
+    local e=fitted(entries[i.key],i)
     if not e then return false,'rating pending' end
     local copy={};for k,v in pairs(e) do copy[k]=v end
     copy.config,copy.savedSetup,copy.savedFrom=name,true,i.config
+    if i.bundle.vdata.rpEagleActive or i.bundle.vdata.rpEagleStatus then copy.eagleSource=i.bundle.vdata.rpEagleActive or 'original' end
     copy.ratingRevision=constants and constants.rawRevision
     savedRatings[i.model..'/'..name]=copy
     if jsonWriteFile then jsonWriteFile(SAVED_FILE,savedRatings,true) end
@@ -581,11 +806,16 @@ end
 local shadowData
 local function evaluate(st,i)
  if constants and constants.v7 and not st.nativeAero then st.nativeAero=require('ge/extensions/raceprep/nativeAero').lookup(i.model,i.config,i.parts)end
+ if constants and constants.v7 and constants.v7.native and constants.v7.native.tyreResponse then
+  local c=require('ge/extensions/raceprep/upgrades').catalog
+  require('ge/extensions/raceprep/nativeTyreResponse').attach(st,i.model,i.parts,c)
+ end
  local e,err=rating.compute(st,constants,st.drive)
  if not e then return nil,err end
  e.model,e.config,e.parts,e.partsHash=i.model,i.config,i.parts,identity.hash(i.parts)
  e=anchor(e,i.model,i.config,i.parts)
- e.enginePotential=identity.hash({enginePotential='2.33.0:'..require('ge/extensions/raceprep/setupLibrary').signature(require('common/raceprep/engineSelection').settings())})
+ e.enginePotential=potentialKey(i.model,i.config,i.parts,st.nativeEngineScales)
+ e.contentRevision=contentRevision(i.model,i.config,i.parts)
  e.nativeEngineScales=st.nativeEngineScales
  return e
 end
@@ -598,9 +828,9 @@ function M.onStatic(id,requestID,st)
     requests[id]=nil
     local i=currentIdentity(id)
     if not i or i.key~=request.identity.key then pending[id]=clock+0.5;return end
-    if st.error then M.statuses[id]='Car rating unavailable';log('W','raceprepRatings',st.error);return end
+    if st.error then M.statuses[id]='Car rating unavailable: '..tostring(st.error);log('W','raceprepRatings',st.error);return end
     local e,err=evaluate(st,i)
-    if not e then M.statuses[id]='Car rating unavailable';log('W','raceprepRatings',tostring(err));return end
+    if not e then M.statuses[id]='Car rating unavailable: '..tostring(err);log('W','raceprepRatings',tostring(err));return end
     -- The collector applies native scales before its reply. A live snapshot
     -- requested earlier in that same frame still describes the unscaled car.
     if st.nativeEngineScales then liveRequests[id],liveSnapshots[id],liveAsked[id]=nil,nil,nil end
@@ -608,7 +838,7 @@ function M.onStatic(id,requestID,st)
     if i.model=='firestarter_clone_kalalalac' then e.flag='Suspected gearbox fault: hunts / 134 km/h' end
     e.flag=e.flag or (seed.flags and seed.flags[i.model..'/'..tostring(i.config)])
     -- Seed/server entries (especially measured/sibling values) take precedence.
-    if not entries[i.key] or stale(entries[i.key],i.model) then
+    if not entries[i.key] or stale(entries[i.key],i.model,i.config,i.parts) then
         entries[i.key]=e;indexEntries();selectorDirty=true
         M.catalogRevision=(M.catalogRevision or 0)+1
     end
@@ -767,12 +997,13 @@ local function collect(id)
     -- no tuning vars (tuning never changes PI), except the factory config's
     -- own boost and rev limit (raceprep/factoryEngine)
     local saved=savedRatings[i.model..'/'..tostring(i.config)]
-    local cfg=deepcopy(d.config);cfg.vars=require('ge/extensions/raceprep/factoryEngine').vars(i.model,i.config,saved and saved.savedFrom)
+    local cfg=deepcopy(d.config);cfg.vars=M.ratingVars(i.model,i.config,i.parts,saved and saved.savedFrom)
     local ok,bundle=pcall(require('jbeam/loader').loadJbeam,id,nil,d.vdata.directoriesLoaded,cfg)
     if not ok or not bundle then M.statuses[id]='Rating unavailable: default-parts compilation failed';return end
     local vd=bundle.vdata
     local data=shadowData(i,vd,false,{})
     data.nativeBase=require('ge/extensions/raceprep/nativeEnginePotential').reference(id,i,cfg,vd)
+    data.careerNativeLimit=Frontend.isCareer() and not vd.rpParityStage or nil
     -- Native export upgrades have no Race Prep controller of their own.
     -- Load the bridge after powertrain initialization for those parts too.
     veh:queueLuaCommand('require("common/raceprep/engineSelection").configure('..serialize(require('common/raceprep/engineSelection').settings())..') extensions.load("raceprepPower") raceprepPower.apply()')
@@ -791,9 +1022,22 @@ function M.onExtensionLoaded()
         if not isWalkingAvatar(id) then pending[id]=clock+1 end
     end
 end
+-- Coloured class badges in the vehicle selector. BJR:ME loads the script from
+-- its BeamJoy hook (bjiRacePrep); Motorsport: Ascension has none, so it loads
+-- it here, outside an active career like the tile tags themselves. Again every
+-- 10 s: a UI reload drops it.
+local nextBadgeInject=0
+function M.injectSelectorBadges()
+    if not Frontend.isCareer() or clock<nextBadgeInject then return false end
+    if career_career and career_career.isActive and career_career.isActive() then return false end
+    nextBadgeInject=clock+10
+    require('ge/extensions/raceprep/selectorBadges').inject()
+    return true
+end
 function M.onUpdate(dt)
     local BJI,BJI_Windows=Platform.get("BJI"),Platform.get("BJI_Windows")
     clock=clock+(dt or 0)
+    M.injectSelectorBadges()
     local instance=Platform.isBJR() and rawget(_G,"beamjoy_cache") or BJI_Windows and BJI_Windows.windows
     if instance and instance~=beamJoyInstance then
         beamJoyInstance=instance;serverReady=false;nextRequest=0;handlers=false
@@ -833,7 +1077,7 @@ function M.onUpdate(dt)
         if clock>=at then
             pending[id]=nil
             local ok,err=pcall(collect,id)
-            if not ok then M.statuses[id]='Car rating unavailable';log('W','raceprepRatings',tostring(err)) end
+            if not ok then M.statuses[id]='Car rating unavailable: '..tostring(err);log('W','raceprepRatings',tostring(err)) end
         end
     end
     for id,r in pairs(requests) do
@@ -870,6 +1114,7 @@ function M.onExtensionUnloaded()
         ui_vehicleSelector_general.clearCache()
     end
     if grouping then grouping.groupModeFunctions['Performance Class']=originalClassGrouping end
+    if clustering and clustering.createTileFromClusteredItems==M.clusterTileWrapper then clustering.createTileFromClusteredItems=originalClusterTile end
     if originalSortFunction then
         local sorting=require('/lua/ge/extensions/ui/vehicleSelector/tileSorting')
         if sorting.getSortFunction==M.sortWrapper then sorting.getSortFunction=originalSortFunction end

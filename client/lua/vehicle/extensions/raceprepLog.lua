@@ -50,8 +50,9 @@ M.drain=function()
  local m=n
  for i=1,m,60 do
   local chunk=table.concat(buf,'\n',i,math.min(i+59,m))
-  obj:queueGameEngineLua('__rpLog=(__rpLog or {}) __rpLog['..tostring(obj:getID())
-    ..']=(__rpLog['..tostring(obj:getID())..'] or "")..[=['..chunk..'\n]=]')
+  local id=tostring(obj:getID())
+  obj:queueGameEngineLua("local rows=rawget(_G,'__rpLog') or {};rawset(_G,'__rpLog',rows) "
+    ..'rows['..id..']=(rows['..id..'] or "")..[=['..chunk..'\n]=]')
  end
  n=0
  return m

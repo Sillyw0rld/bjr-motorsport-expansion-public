@@ -31,7 +31,7 @@ function M.rows(catalog,model,tree)
     local stockTitle=string.format('%g mm Stock (%s)',s.nominalWidthMM,
       s.compoundReferenceAssumed and 'Race slick' or s.compound)
     local options={{name=s.part,title=stockTitle,compound='stock',offsetMM=0}}
-    for _,name in pairs(s.variants or {}) do
+    for _,name in pairs(not catalog.nativeTyres.pendingCalibration and s.variants or {}) do
      local p=(catalog.parts or {})[name]
      if p and p.native==true and p.model==model and p.stockPart==s.part and p.slotType==slot then
       options[#options+1]={name=name,title=p.name,compound=p.compound,offsetMM=p.offsetMM,

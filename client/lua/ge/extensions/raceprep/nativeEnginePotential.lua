@@ -3,11 +3,19 @@
 -- Compile a private factory reference. No spawn, tuning or physics mutation.
 local N={}
 function N.reference(id,i,cfg,vd)
+ if i.model=='bastion' and vd.rpEagleActive then return end
  local S=require('common/raceprep/engineSelection');local info=S.info(i.model,vd.activeParts)
  if not info or not info.native then return end
  local source=jsonReadFile('/vehicles/'..i.model..'/'..tostring(i.config)..'.pc')
  local base=deepcopy(cfg)
- if source and source.parts and source.parts.Camso_Engine==nil then
+ if vd.rpParityStage then
+  -- Only the seated trim can supply its factory intake, ECU and boost.
+  -- A renamed preset uses the surveyed hardware or its saved origin.
+  local trim=require('ge/extensions/raceprep/nativeStageFits').config(i.model,i.config,vd.activeParts,i.savedFrom)
+  source=trim and jsonReadFile('/vehicles/'..i.model..'/'..trim..'.pc')
+  if not source or not (source.parts or source.partsTree) then return end
+  base=deepcopy(source)
+ elseif source and source.parts and source.parts.Camso_Engine==nil then
   base.partsTree=nil;base.parts=deepcopy(source.parts);base.vars=deepcopy(source.vars or {})
  else
   local function reset(node)
@@ -36,7 +44,9 @@ function N.reference(id,i,cfg,vd)
   if name~=(b.activeParts or {})[path]then
    local key=(tostring(path):match('/([^/]+)/[^/]+$')or tostring(path)):lower();local p=(vd.activePartsData or {})[name]or{}
    local title=(p.information or {}).name or name;if type(title)=='table'then title=title.txt or name end;title=tostring(title):lower()
-   if key:find('intake')or key:find('exhaust')or key:find('ecu')or key:find('management')or key:find('internals')or key:find('camshaft')or key:find('longblock')or key:find('turbo')or key:find('supercharger')then
+   -- The factory SBR tailpipe is part of the aero fit. Its outlet alone
+   -- cannot change boost or raise the reference to maximum engine output.
+   if key:find('intake')or (key:find('exhaust') and key~='sbr_exhausttip')or key:find('ecu')or key:find('management')or key:find('internals')or key:find('camshaft')or key:find('longblock')or key:find('turbo')or key:find('supercharger')then
     data.nativePartsChanged=true
     local stage=tonumber(title:match('stage[%s_]*(%d)'))
     if stage then data.nativeTier=math.max(data.nativeTier,math.min(3,stage))
@@ -50,6 +60,9 @@ function N.reference(id,i,cfg,vd)
  end
  -- Normalize upgraded hardware at its maximum adjustable boost, then reuse
  -- that fixed multiplier for physics/live tuning. Stock presets stay stock.
+ if vd.rpParityStage then
+  data.nativePartsChanged=true;data.nativeTier=math.max(data.nativeTier,vd.rpParityStage)
+ end
  if data.nativePartsChanged then
   local maximum=deepcopy(cfg);maximum.vars=deepcopy(cfg.vars or {});local changed=false
   for name,def in pairs(vd.variables or {})do
@@ -68,6 +81,27 @@ function N.reference(id,i,cfg,vd)
     for _,k in ipairs({'turbocharger','supercharger'})do local key=(v[p.name]or{})[k];if key then top[key]=v[key]end end
    end
    data.nativeMax=top
+   if vd.rpParityStage and not vd.rpParityECU then
+    -- Compare like-for-like boost and rev settings. Charging a package for
+    -- headroom the factory ECU already has can make the actual car slower.
+    local original=deepcopy(base)
+    original.vars=deepcopy(base.vars or {})
+    for name,def in pairs(b.variables or {}) do
+     if maximum.vars[name]~=nil and vd.variables[name] and maximum.vars[name]==vd.variables[name].max then
+      original.vars[name]=def.max
+     end
+    end
+    local okStock,stock=pcall(require('jbeam/loader').loadJbeam,id,nil,vd.directoriesLoaded,original)
+    if not okStock or not stock or not stock.vdata then return nil end
+    local ref=stock.vdata
+    for _,device in pairs(ref.powertrain or {}) do
+     data[device.name]=ref[device.name]
+     for _,key in ipairs({'turbocharger','supercharger'}) do
+      local field=(ref[device.name] or {})[key]
+      if field then data[field]=ref[field] end
+     end
+    end
+   end
   end
  end
  return data

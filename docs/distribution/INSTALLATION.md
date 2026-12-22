@@ -1,97 +1,190 @@
-# Installing the public distribution
+# Installing BJR:ME on your server
 
-Use the archive for your server OS: **Windows x64** or **Linux x64**. Python,
-pip and Automation are not needed on the server. Install BeamMP, BJR and your
-recipient car mods separately. The baseline is BeamNG.drive 0.40, BeamMP 3.9+
-and BeamJoy-Revived 2.0+; see the validation report for what was actually run.
+This guide is for server owners. Players don't install anything: BeamMP
+downloads BJR:ME for them when they join.
 
-1. Stop BeamMP. Back up the installation and persistent RacePrep data.
-2. Extract the platform archive **into the BeamMP server directory**. On Linux,
-   use `unzip` (preserves executable permissions), or restore them with
-   `chmod +x start-bjrme-server.sh bjrme-generator/bjrme-generator`.
-3. Put your Automation recipient vehicle ZIPs in `Resources/Client/` as usual.
-4. Start using the supplied launcher (recommended):
+## What you need
 
-   Windows: double-click `start-bjrme-server.cmd`, or run
-   `start-bjrme-server.cmd BeamMP-Server.exe`.
+- A **BeamMP server**, version 3.9 or newer (3.9.4 or newer for Challenges
+  laps), on **64-bit Windows or Linux**.
+- **BeamJoy-Revived 2.0.1 or newer**, already installed and working on that
+  server.
+- **BeamNG.drive 0.40** for you and your players.
 
-   Linux: `./start-bjrme-server.sh ./BeamMP-Server`.
+You don't need Python, pip or Automation on the server.
 
-   The optional first argument is the server executable (absolute paths work).
-   The launcher selects the installation directory independently of your cwd.
-   BeamMP still reads its normal `ServerConfig.toml` there.
+## Which download?
 
-   **Can't use the launcher** (for example, a hosting panel that starts
-   `BeamMP-Server` itself)? Start BeamMP normally. When the server starts,
-   BJR:ME runs the same bundled generator in the background and builds parts for
-   new or changed cars, then asks for `reloadmods` in the console (or sends it
-   itself when the server runs in tmux). Players who join after that get the new
-   parts; players already on the server rejoin. Staged updates (`bjrme update`)
-   and optional mods (`bjrme get`) still install at the next launcher start, or
-   with the server stopped run `./bjrme-generator/bjrme-generator --beammp .`
-   (Windows: `bjrme-generator\bjrme-generator.exe --beammp .`).
+| Your server runs | Download |
+| --- | --- |
+| Windows | `bjrme-play-windows-x64.zip` |
+| Linux | `bjrme-play-linux-x64.zip` |
 
-The generator checks the bundled donors, scans installed Automation cars and
-compares input and output hashes. On first run it generates locally: vehicle
-parts are **not** bundled in the release. It validates staged JBeam/catalogues,
-then atomically replaces `Resources/Client/BJR_RacePrep.zip`. Only after success
-does the launcher start BeamMP. No runtime Python is invoked.
+**Play** is the one for most servers. It includes the swap engines and the
+front, rear and all-wheel-drive conversions, so everything works straight away.
+The **Custom** downloads (`bjrme-custom-…`) leave those out, for servers that
+want to add their own engines. See [adding your own swap engines](CUSTOM-DONORS.md).
 
-On later runs it retains unchanged vehicle outputs. New/changed/removed donors
-or generator data invalidate affected parts. Car changes normally affect that
-car; a changed compound source can also invalidate cars selecting it as a tyre
-donor. A tested engine pair is regenerated together. Missing/corrupt generated
-files are repaired. No-op runs do not rewrite the client ZIP.
+## Install
 
-## Checking without starting
+1. **Stop your BeamMP server.**
 
-From the server directory:
+2. **Updating from an older BJR:ME? Back up two folders first.**
+   Skip this step on a fresh install.
+   - `Resources/Server/RacePrep/`: your rules, ratings, drivers and
+     championships.
+   - `BJRME-donors/custom/`: your own swap engines, if you added any.
 
-```sh
-./bjrme-generator/bjrme-generator --beammp . --check
-```
+3. **Unzip the download into your BeamMP server folder.** That's the folder
+   with `BeamMP-Server` (or `BeamMP-Server.exe`) and `ServerConfig.toml` in it.
+   The zip has no folder of its own, so everything lands in the right place:
 
-Windows: `bjrme-generator\bjrme-generator.exe --beammp . --check`.
-Omit `--check` to generate while the server is stopped. Use `--verbose` for the
-builder diagnostics. For nonstandard server arguments, call the executable with
-`--server <executable> --server-arg=<argument>` (repeat `--server-arg`).
+   ```text
+   your BeamMP server folder/
+   ├── BeamMP-Server(.exe)           already there
+   ├── ServerConfig.toml             already there
+   ├── start-bjrme-server.cmd        new: the launcher (start-bjrme-server.sh on Linux)
+   ├── bjrme-generator/              new: builds the upgrade parts
+   ├── BJRME-donors/                 new: swap engines and drivetrains
+   ├── docs/                         new: these guides
+   └── Resources/
+       ├── Client/BJR_RacePrep.zip   new: the mod players download
+       └── Server/RacePrep/          new: the server plugin and its data
+   ```
 
-## Clients and reloads
+   BJR:ME doesn't change any BeamJoy-Revived file.
 
-Preflight runs before BeamMP loads its download list, so no `reloadmods` is
-needed for the normal launcher path. Joining players download the generated
-client ZIP through BeamMP. Existing clients do **not** acquire server-side file
-changes automatically. Change cars/donors between sessions, stop the server,
-run preflight/restart, and have players reconnect. A service should run the
-launcher as its foreground process and stop the whole process group.
+   **On Linux**, unzip with the `unzip` command so the launcher can still run.
+   If you used another tool and the launcher won't start, run this in the
+   server folder:
 
-The expansion plugin detects the public preflight marker and does not start a
-background ZIP writer or send `reloadmods`. The older developer integration
-remains available for legacy source installs; it is not the public startup path.
-No original BJR file is modified.
+   ```sh
+   chmod +x start-bjrme-server.sh bjrme-generator/bjrme-generator
+   ```
 
-## Updates and failures
+4. **Put your Automation car mods in `Resources/Client/`**, where BeamMP car
+   mods always go. These are the cars BJR:ME builds upgrades for.
 
-- Keep `BJRME-donors/custom/` and persistent server data. Updates contain
-  only README placeholders in custom directories, never custom ZIP exports.
-- Keep `Resources/Server/RacePrep/updater/generation-state.json` for fast checks.
-  Deleting it forces a safe rebuild. Do not manually change generated parts.
-- Invalid exports/checksums, unsupported structures, permission errors and
-  incomplete generation stop preflight; the server is not launched. Previous
-  generated assets remain available. Correct the named source or restore a
-  backup and retry. A failure before ZIP publication does not change it.
-- Concurrent generators are refused. The launcher also holds
-  `updater/server-session.lock` while its server process runs. After a crash,
-  inspect processes and stop BeamMP before removing stale `generation.lock` or
-  `server-session.lock` directories. Never remove a lock held by a live process.
-- Don't run the generator by hand against a running server: stop it first. (A
-  server started without the launcher runs it itself, in the background, at
-  start; see step 4.)
-- ZIP and state publication are separate atomic replacements. A crash between
-  them causes conservative regeneration next start, not acceptance of an
-  unverified ZIP. Fix filesystem permissions if publication cannot complete.
+5. **Start the server with the launcher**, not with `BeamMP-Server`:
+   - **Windows:** double-click `start-bjrme-server.cmd`.
+   - **Linux:** run `./start-bjrme-server.sh` in the server folder.
 
-Native Windows and live multiplayer acceptance are separate release gates. A
-configured CI workflow is not evidence that these gates passed.
+   The launcher builds the upgrade parts for your cars, then starts BeamMP
+   itself. **The first start takes a few minutes.** Later starts only build
+   parts for new or changed cars, so they're quick. BeamMP still uses your
+   normal `ServerConfig.toml`.
 
-For everyday start, donor and console update commands, see the [usage guide](USAGE.md).
+6. **Join the server.** Players get the mod automatically when they join.
+
+> **Your server program has another name or is in another folder?** Give the
+> launcher its path:
+>
+> - Windows: `start-bjrme-server.cmd D:\BeamMP\BeamMP-Server.exe`
+> - Linux: `./start-bjrme-server.sh /opt/beammp/BeamMP-Server`
+>
+> You can run the launcher from any folder. It always works on the server
+> folder it sits in.
+
+## If your host starts the server for you
+
+Some hosting panels start `BeamMP-Server` themselves, so you can't use the
+launcher. BJR:ME still works:
+
+1. Start the server as usual.
+2. BJR:ME builds the upgrade parts in the background while the server runs.
+3. When it's done, the console asks you to type `reloadmods`. If the server
+   runs inside tmux, BJR:ME types it for you.
+4. Players who join after that get the new parts. Players who were already on
+   the server need to rejoin.
+
+**Only the launcher installs downloads.** BJR:ME updates you downloaded with
+`bjrme update`, and optional mods you downloaded with `bjrme get`, wait until
+the server is started with the launcher. If your panel lets you change the start
+command, set it to the launcher. If it doesn't, stop the server, run the launcher
+once, and stop it again after BeamMP has started.
+
+## Adding or changing cars later
+
+1. Stop the server.
+2. Add or remove car mods in `Resources/Client/`, or your own swap engines in
+   `BJRME-donors/custom/` (see [adding your own swap engines](CUSTOM-DONORS.md)).
+3. Start the server with the launcher again. It only rebuilds the parts that
+   changed.
+4. Players get the changed parts when they join again.
+
+## Check for changes without starting the server
+
+From the server folder:
+
+- Windows: `bjrme-generator\bjrme-generator.exe --beammp . --check`
+- Linux: `./bjrme-generator/bjrme-generator --beammp . --check`
+
+It lists the parts that would be built and changes nothing. Leave out `--check`
+to build the parts without starting BeamMP. Add `--verbose` for more detail.
+
+**Never build parts by hand while the server is running.** Stop it first.
+
+## Updating BJR:ME
+
+Type `bjrme update` in the server console. It downloads the new version and
+installs it the next time you start the server with the launcher. See the
+[usage guide](USAGE.md#beammp-console-commands) for all console commands.
+
+Updates never touch your own swap engines in `BJRME-donors/custom/`, your
+settings, or your rules, ratings and history.
+
+## When something goes wrong
+
+- **The launcher stops with an error and BeamMP doesn't start.** The message
+  names the file or car that caused it, for example a broken car export or a
+  folder BJR:ME can't write to. Fix that file, or restore your backup, and start
+  again. Nothing changes until a build finishes, so the previous parts stay as
+  they were.
+- **"Server launcher is already active, or was interrupted".** A server or a
+  parts build is still running, or one crashed. Make sure no BeamMP server and no
+  `bjrme-generator` is still running. Only then delete these folders, if they
+  exist:
+  - `Resources/Server/RacePrep/updater/server-session.lock`
+  - `Resources/Server/RacePrep/updater/generation.lock`
+
+  Never delete them while a server is running.
+- **You want to rebuild all parts from scratch.** Delete
+  `Resources/Server/RacePrep/updater/generation-state.json`. That's safe; the
+  next start just takes as long as the first one.
+- **Don't edit the built parts by hand.** The next build replaces them.
+
+## For advanced setups
+
+- **Running the server as a service** (for example with systemd): make the
+  launcher the service's main program, and let stopping the service end the
+  whole process group. On systemd, the default `KillMode=control-group` does
+  that.
+- **Extra arguments for BeamMP:** start the parts builder directly and pass each
+  argument with `--server-arg=`. For example:
+
+  ```sh
+  ./bjrme-generator/bjrme-generator --beammp . --server ./BeamMP-Server --server-arg=<argument>
+  ```
+
+  Repeat `--server-arg=` for each argument.
+
+## How it works
+
+The parts aren't in the download: the launcher builds them on your server, for
+the cars you have. Before each start it checks the bundled swap engines, finds
+your Automation cars and compares them with the last build. If nothing changed,
+it doesn't rewrite anything. If a car changed, it rebuilds that car's parts.
+Changing a tyre compound's source car also rebuilds the cars that use that
+compound, and a tested engine pair is always rebuilt together. Missing or
+damaged built files are repaired.
+
+New parts go into `Resources/Client/BJR_RacePrep.zip` only once the whole
+build has passed its checks, and the old file is replaced in one step. A failed
+build or a crash never leaves a half-written file behind; the next start simply
+builds again. Nothing runs Python at runtime.
+
+When you use the launcher, the build finishes before BeamMP loads its mod list,
+so you never need `reloadmods`. The server plugin sees that the launcher already
+built the parts and doesn't build them a second time.
+
+For what has been tested, see the [validation report](VALIDATION.md).

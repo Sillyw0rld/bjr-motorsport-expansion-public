@@ -413,7 +413,7 @@ M.snapshot=function()
    out.sharedTunes=sharedTunesView.model==v:getJBeamFilename() and sharedTunesView or {items={}}
    out.setupLibrary=library().list(v:getJBeamFilename(),Library.signature(d.vdata.activeParts or d.config.partsTree),Setup.mergeVars(d,{}))
    local curves=U.engineCurves and U.engineCurves(v:getID())
-   local cacheKey=tostring(d.vdata)..':'..tostring(curves~=nil)
+   local cacheKey=tostring(d.vdata)..':'..tostring(curves~=nil)..':'..tostring(U.catalog)
    if cachedData~=cacheKey then cachedData=cacheKey;cachedRows=U.list(v:getID()) end
    out.parts=cachedRows;out.variables=tuning(d);
    if ruleScope() then
@@ -439,6 +439,11 @@ M.snapshot=function()
    out.piEstimate={error='Not rated yet',before=e};out.optionEstimates={}
 
    out.conversionAvailability=require('ge/extensions/raceprep/engineConversions').view(v:getJBeamFilename())
+   if U.vanillaHidden then
+    local items={};for i,o in ipairs(out.conversionAvailability) do items[i]=o end
+    items[#items+1]={layout='Performance conversion',reason=U.vanillaHidden}
+    out.conversionAvailability=items
+   end
    out.drivetrainAvailability=require('ge/extensions/raceprep/drivetrainConversions').view(v:getJBeamFilename())
    out.moreEngineSlots=false
    local engineInfo=U.engineInfo and U.engineInfo(v:getJBeamFilename(),d.vdata.activeParts)
@@ -467,7 +472,7 @@ M.snapshot=function()
    end
    local _,hidden=Setup.hiddenChanges(d);out.hiddenChanged=hidden
    out.enginePackages={}
-   if U.engineInfo and U.engineInfo(v:getJBeamFilename(),d.vdata.activeParts) then
+   if curves and curves.spec and U.engineInfo and U.engineInfo(v:getJBeamFilename(),d.vdata.activeParts) then
     for n=0,3 do
      local fitted=U.packageFitted(v:getID(),n)
      out.enginePackages[#out.enginePackages+1]={number=n,title=U.packageEffect(v:getID(),n),fitted=fitted,
@@ -806,7 +811,13 @@ checkedDraft=function(p)
   -- by slot path: rows can shift while the car loads or a stage adds slots
   local row
   if type(c.path)=='string' then
-   for _,r in ipairs(list) do if table.concat(r.path or {},'/')==c.path then row=r end end
+   for _,r in ipairs(list) do
+    if table.concat(r.path or {},'/')==c.path then
+     if r.vanillaConversion then
+      for _,option in ipairs(r.options or {}) do if option.name==c.name then row=r;break end end
+     else row=r end
+    end
+   end
   else row=list[tonumber(c.index) or 0] end
   if not row then return reject('Parts list changed; refresh it.') end
   local allowed,why=U.allowed(row.group,rules(),not H.session(),H.onGrid());if not allowed then return reject(why) end
@@ -831,6 +842,16 @@ checkedDraft=function(p)
   changes[#changes+1]={{title='Weight reduction',group='body',bodyStage=true,path={'@body'}},p.body};labels[#labels+1]='Weight reduction'
  end
  return changes,labels,d,v
+end
+actions.checkPI=function(p)
+ if not Career or M.tab~='upgrades' then return false end
+ local d=data()
+ if not d or p.revision~=tostring(d.vdata) then return reject('The car changed. Select the parts again.') end
+ local changes,_,_,v=checkedDraft(p)
+ if type(changes)~='table' then return false end
+ local ok,why=Career.checkDraft(v:getID(),changes,p.token)
+ if not ok then return reject(why or 'Wait for the workshop to finish and try again.') end
+ return true
 end
 actions.upgrades=function(p)
  local changes,labels,d,v=checkedDraft(p);if type(changes)~='table'then return false end
@@ -966,8 +987,10 @@ actions.sellPart=function(p)
  if not Career then return false end
  local id=tonumber(p.partId)
  if not id then return reject('Unknown part.') end
- if Career.sellParts({id}) then M.message='Part sold.';return true end
- return reject('Only parts in your inventory can be sold.')
+ local sold,why=Career.sellParts({id})
+ if not sold then return reject(why or 'Only loose inventory parts can be sold.') end
+ H.notice('Part sold.','success')
+ return true
 end
 actions.workshopClose=function()
  if Career then Career.close() end
@@ -981,7 +1004,7 @@ actions.championship=function(p) if can('rules') then require('ge/extensions/rac
 -- Defined unconditionally so a late-binding career mode never leaves the
 -- seam nil; nothing calls it in multiplayer.
 M.careerOpen=function(tab)
- local ok={upgrades=true,setup=true,mycars=true,calendar=true,standings=true,challenges=true,licences=true,travel=true,timetrials=true,garage=true,sponsors=true}
+ local ok={upgrades=true,setup=true,mycars=true,calendar=true,standings=true,challenges=true,licences=true,travel=true,timetrials=true,garage=true,sponsors=true,team=true,chronicle=true}
  if type(tab)=='string' and ok[tab] then M.tab=tab end
  M.visible=true;uiReady=true;M.openRequest=(M.openRequest or 0)+1;nextPush=0
 end
