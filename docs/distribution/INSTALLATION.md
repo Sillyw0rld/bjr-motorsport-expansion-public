@@ -85,6 +85,30 @@ want to add their own engines. See [adding your own swap engines](CUSTOM-DONORS.
 > You can run the launcher from any folder. It always works on the server
 > folder it sits in.
 
+## Install from the server console
+
+BeamJoy-Revived 2.3.0 and newer can install BJR:ME for you:
+
+1. Type `bj plugin install bjrme` in the server console.
+2. Wait until the console says it's installed, then restart the server.
+
+BeamJoy-Revived installs the mod players download and the server plugin. It
+leaves out the rest of the download, so on its own this install has:
+
+- no upgrade parts built for your Automation cars, and no swap engines;
+- no launcher, so `bjrme update` and `bjrme get` don't work.
+
+**To add those,** stop the server, unzip the **Play** download for your system
+into the server folder and start with the launcher, as in steps 3 to 5 of
+[Install](#install). Your drivers, ratings and settings stay.
+
+**Use `bj plugin install bjrme` for the first install only.** Running it again
+replaces the whole `Resources/Server/RacePrep/` folder, so BJR:ME starts without
+your drivers, ratings, seasons and rules. If that happened, your old folder is
+still there: stop the server and look in `Resources/Server/BeamJoyData/plugins/`
+for a folder starting with `backup-bjrme-`. To update, see
+[Updating BJR:ME](#updating-bjrme).
+
 ## If your host starts the server for you
 
 Some hosting panels start `BeamMP-Server` themselves, so you can't use the
@@ -129,6 +153,10 @@ to build the parts without starting BeamMP. Add `--verbose` for more detail.
 Type `bjrme update` in the server console. It downloads the new version and
 installs it the next time you start the server with the launcher. See the
 [usage guide](USAGE.md#beammp-console-commands) for all console commands.
+
+If you installed with `bj plugin install bjrme` and never added the full
+download, `bjrme update` says "standalone executable missing". Stop the server
+and unzip the new **Play** download into the server folder instead.
 
 Updates never touch your own swap engines in `BJRME-donors/custom/`, your
 settings, or your rules, ratings and history.

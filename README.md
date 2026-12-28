@@ -157,6 +157,21 @@ There are two editions. They're the same, except for the cars used for engine sw
    starts only build parts for new cars. If your host starts BeamMP for you, start it as usual:
    BJR:ME builds the parts in the background and tells you when to type `reloadmods`.
 
+### Or install from the server console
+With **BeamJoy-Revived 2.3.0 or newer**, type this in the server console, then restart the server:
+
+```text
+bj plugin install bjrme
+```
+
+This is the quickest way to get BJR:ME running. It doesn't include the tool that builds upgrade
+parts for your Automation cars, the swap engines, or what `bjrme update` needs. To add those, stop
+the server and do steps 2 and 3 above with the **Play** download.
+
+**Use this command for the first install only.** Running it again starts BJR:ME fresh, without your
+drivers, ratings, seasons and rules. To update, see the
+[installation guide](docs/distribution/INSTALLATION.md#updating-bjrme).
+
 Everything else (who can change rules, race presets, seasons, engine limits) is set in the window
 under **Motorsport settings**, or explained in the guides below.
 
