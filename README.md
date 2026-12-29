@@ -64,8 +64,6 @@ A **dyno** shows what engine parts do to your power, and each part has a short g
 has a realistic limit: a small one has lots of room to grow, one that already makes huge power doesn't.
 Want to go much faster? Swap the engine.
 
-![Choosing a tyre compound](docs/screenshots/upgrades-automation.webp)
-
 **BeamNG's own cars and car mods** can use the factory parts that fit them. Some also get lighter
 bodies, upgraded brakes, or Sport and Race engine stages. Which ones you see depends on the car and on
 [how the server is set up](docs/distribution/INSTALLATION.md#beamng-cars-and-mods).
@@ -89,8 +87,6 @@ press **Ready**. Other drivers join through BeamJoy-Revived.
 
 ### Race weekends
 
-![Race weekend](docs/screenshots/race-weekend.webp)
-
 Practice, qualifying, then the race. Qualifying decides the starting grid. Any driver with permission
 can start a weekend.
 
@@ -108,8 +104,6 @@ someone beats your time. The server checks the laps, which helps keep the boards
 
 Racing earns you XP, medals, achievements and **licences**. Click a driver's name to see their card.
 Start a **crew** with your friends and race for the season table.
-
-![Season standings for crews](docs/screenshots/seasons-crews.webp)
 
 ### A track that changes
 
