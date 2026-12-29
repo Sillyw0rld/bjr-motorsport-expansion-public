@@ -620,10 +620,10 @@ Type these in the **server console**, not in-game chat or the GE Lua console:
 | --- | --- |
 | `bjrme help` | List the commands. |
 | `bjrme check-update` | Check the configured GitHub repository for a newer stable release. |
-| `bjrme update` | Download the native release, check its SHA-256 and file manifest, and stage it for the next launcher start. |
+| `bjrme update` | Download the native release, check its SHA-256 and file manifest, and stage it for the next launcher start. Installed with `bj plugin install bjrme`: only says how to update. |
 | `bjrme update-status` | Show the last result or error. |
 | `bjrme optional` | List optional mods (Kagoni's Tyre Simulation, Fluid Spill, Dynamic Damage Particles) that are missing or not at the version BJR:ME was tested with, and check again. |
-| `bjrme get <mod>` | Download `kts`, `fluidspill` or `ddp` from its official page, check it is the tested version, and stage it for the next launcher start (Fluid Spill comes with its own server plugin). |
+| `bjrme get <mod>` | Download `kts`, `fluidspill` or `ddp` from its official page, check it is the tested version, and stage it for the next launcher start (Fluid Spill comes with its own server plugin). Installed with `bj plugin install bjrme`: gives the mod's page. |
 | `bjrme optional ignore <mod>` | Stop reminding you about a mod you don't want; `bjrme optional unignore <mod>` brings the reminder back. Staff can do the same from Motorsport settings → Optional mods. |
 
 Checking/downloading runs in the background. It does not stop a race, rewrite

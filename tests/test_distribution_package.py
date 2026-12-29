@@ -56,9 +56,7 @@ class Release(unittest.TestCase):
                     native_catalog = client.read('lua/ge/extensions/raceprep/native-parts.json').decode('utf8')
                     self.assertNotIn('"/', native_catalog.replace('"/lua', ''))
 
-    def test_dev_telemetry_never_ships(self):
-        # raceprepTelem.lua is the calibration recorder — dev builds carry it
-        # via build.py --dev but it must be absent from every release package.
+    def test_only_listed_client_files_ship(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             native = tmp / 'native'
@@ -68,31 +66,26 @@ class Release(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 build_release.build(target, generator_dir=native)
             with zipfile.ZipFile(target) as z:
-                self.assertNotIn(
-                    'Resources/Client/BJR_RacePrep.zip',
-                    [n for n in z.namelist() if 'raceprepTelem' in n])
                 with zipfile.ZipFile(io.BytesIO(z.read('Resources/Client/BJR_RacePrep.zip'))) as client:
-                    self.assertFalse(any('raceprepTelem' in n for n in client.namelist()),
-                                     'dev recorder must not ship in the client mod')
-        # the career foundation build excludes it by default, keeps it with dev=True
-        # (importlib by path: tests/test_bjr_build.py owns the 'build' module name)
-        # (the public repository has no career/ folder: that half is skipped there)
-        if not (ROOT / 'career' / 'build.py').exists():
-            return
-        import importlib.util
-        spec = importlib.util.spec_from_file_location('career_build', ROOT / 'career' / 'build.py')
-        career_build = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(career_build)
+                    shipped = {n for n in client.namelist() if n.endswith('.lua')}
+        lines = (ROOT / 'packaging/client-files.txt').read_text().splitlines()
+        self.assertEqual(shipped, {l for l in lines if l and not l.startswith('#')})
+
+    def test_a_new_client_file_stops_the_build(self):
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            with contextlib.redirect_stdout(io.StringIO()):
-                out = career_build.build(tmp / 'career.zip')
-            self.assertNotIn('lua/vehicle/extensions/raceprepTelem.lua',
-                             zipfile.ZipFile(out).namelist())
-            with contextlib.redirect_stdout(io.StringIO()):
-                out = career_build.build(tmp / 'career-dev.zip', dev=True)
-            self.assertIn('lua/vehicle/extensions/raceprepTelem.lua',
-                          zipfile.ZipFile(out).namelist())
+            root = Path(tmp)
+            (root / 'packaging').mkdir()
+            (root / 'client/lua').mkdir(parents=True)
+            listing = root / 'packaging/client-files.txt'
+            (root / 'client/lua/a.lua').write_text('return 1\n')
+            listing.write_text('# comment\nlua/a.lua\n')
+            self.assertEqual(build_release.client_lua(root), {'lua/a.lua'})
+            (root / 'client/lua/b.lua').write_text('return 2\n')
+            with self.assertRaisesRegex(ValueError, 'not in packaging/client-files.txt: lua/b.lua'):
+                build_release.client_lua(root)
+            listing.write_text('lua/a.lua\nlua/b.lua\nlua/gone.lua\n')
+            with self.assertRaisesRegex(ValueError, 'missing: lua/gone.lua'):
+                build_release.client_lua(root)
 
     def test_play_and_custom_editions(self):
         # owner 2026-10-21: play = with the bundled donors, custom = without; both

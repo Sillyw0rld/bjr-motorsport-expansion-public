@@ -9,12 +9,20 @@ U.OPTIONAL = {kts=true, fluidspill=true, ddp=true}
 function U.new(o)
     local self = {nextCheck=0}
     local function message(s) o.log('Updates: '..tostring(s)) end
+    -- the generator's path, and whether it's the copy inside the plugin folder
+    -- (bj plugin install): that install has no launcher to install downloads
+    local function generator()
+        if o.generator then return o.generator() end
+        local exe='./bjrme-generator/bjrme-generator'..(o.windows and '.exe' or '')
+        return o.exists(exe) and exe or nil
+    end
+    local function pluginOnly() local _,own=generator();return own==true end
     local statusFile, ignoreFile = o.path..'/optional-mods-status.json', o.path..'/optional-mods.json'
     -- action: generator flags; work: where the generator writes request-<id>.json
     local function launch(flags, work, starting)
         if self.pending then message('a request is already running; use bjrme update-status'); return end
-        local exe='./bjrme-generator/bjrme-generator'..(o.windows and '.exe' or '')
-        if not o.exists(exe) then message('standalone executable missing; use the distribution launcher/native package'); return end
+        local exe=generator()
+        if not exe then message('standalone executable missing; use the distribution launcher/native package'); return end
         self.serial=(self.serial or 0)+1
         local request=tostring(o.now())..'-'..self.serial
         local idFlag=work=='.raceprep-update' and '--update-request-id ' or '--optional-request-id '
@@ -74,6 +82,7 @@ function U.new(o)
         local verb,key=sub:match('^optional%s+(%a+)%s+(%w+)$')
         local getKey=sub:match('^get%s+(%w+)$')
         if sub=='check-update' then launch('--update-check','.raceprep-update','checking the configured GitHub release')
+        elseif sub=='update' and pluginOnly() then launch('--update-check','.raceprep-update','checking for a new release')
         elseif sub=='update' then launch('--update-stage','.raceprep-update','checking/downloading a verified release; installation waits for the next launcher start')
         elseif sub=='update-status' then
             local result=o.read('.raceprep-update/status.json')
@@ -88,7 +97,12 @@ function U.new(o)
                 message(verb=='ignore' and ('no more reminders for '..key..' ("bjrme optional unignore '..key..'" brings them back)') or ('reminders for '..key..' are back'))
             else message('unknown optional mod "'..key..'": kts, fluidspill or ddp') end
         elseif getKey then
-            if U.OPTIONAL[getKey] then launch('--optional-get '..getKey,'.bjrme-optional','downloading '..getKey..' from its official page; it installs at the next launcher start')
+            if U.OPTIONAL[getKey] and pluginOnly() then
+                local page
+                local status=o.read(statusFile)
+                for _,m in ipairs(type(status)=='table' and type(status.mods)=='table' and status.mods or {}) do if m.key==getKey then page=m.page end end
+                message('this install has no launcher to install '..getKey..' for you. Download it from '..(page or 'its page (type bjrme optional)')..' and put it in Resources/Client')
+            elseif U.OPTIONAL[getKey] then launch('--optional-get '..getKey,'.bjrme-optional','downloading '..getKey..' from its official page; it installs at the next launcher start')
             else message('unknown optional mod "'..getKey..'": kts, fluidspill or ddp') end
         elseif sub=='help' or sub=='' then
             message('bjrme check-update | bjrme update | bjrme update-status | bjrme optional | bjrme optional ignore|unignore <mod> | bjrme get <mod> (mods: kts, fluidspill, ddp). Downloads stage only; stop BeamMP and start via the launcher to install.')

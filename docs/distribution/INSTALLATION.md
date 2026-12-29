@@ -9,7 +9,7 @@ downloads BJR:ME for them when they join.
   laps), on **64-bit Windows or Linux**.
 - **BeamJoy-Revived 2.0.1 or newer**, already installed and working on that
   server.
-- **BeamNG.drive 0.40** for you and your players.
+- **BeamNG.drive 0.40 or newer** (tested on 0.41.0) for you and your players.
 
 You don't need Python, pip or Automation on the server.
 
@@ -91,16 +91,28 @@ BeamJoy-Revived 2.3.0 and newer can install BJR:ME for you:
 
 1. Type `bj plugin install bjrme` in the server console.
 2. Wait until the console says it's installed, then restart the server.
+3. BJR:ME now builds the upgrade parts for your Automation cars in the
+   background. The first time takes a few minutes.
+4. When it's done, the console asks you to type `reloadmods`. Players who join
+   after that get the new parts.
 
-BeamJoy-Revived installs the mod players download and the server plugin. It
-leaves out the rest of the download, so on its own this install has:
+This installs the same as the **Play** download, swap engines included, except
+the launcher. You start the server the way you always did, and BJR:ME looks for
+new cars at every start. Without the launcher, two console commands work
+differently:
 
-- no upgrade parts built for your Automation cars, and no swap engines;
-- no launcher, so `bjrme update` and `bjrme get` don't work.
+- `bjrme update` tells you about a new version, and you
+  [install it yourself](#updating-bjrme);
+- `bjrme get` gives you the optional mod's page instead of downloading it.
 
-**To add those,** stop the server, unzip the **Play** download for your system
-into the server folder and start with the launcher, as in steps 3 to 5 of
-[Install](#install). Your drivers, ratings and settings stay.
+**If you installed 2.41.0 or older this way,** you got the version without the
+parts builder. Stop the server and unzip `bjrme-beamjoy-plugin.zip` from the
+[download page](https://github.com/Sillyw0rld/bjr-motorsport-expansion-public/releases/latest)
+into the server folder. Your drivers, ratings and settings stay.
+
+**To switch to the launcher later,** stop the server, unzip the **Play** download
+for your system into the server folder and start with the launcher, as in steps 3
+to 5 of [Install](#install). Your data stays then too.
 
 **Use `bj plugin install bjrme` for the first install only.** Running it again
 replaces the whole `Resources/Server/RacePrep/` folder, so BJR:ME starts without
@@ -143,6 +155,9 @@ From the server folder:
 - Windows: `bjrme-generator\bjrme-generator.exe --beammp . --check`
 - Linux: `./bjrme-generator/bjrme-generator --beammp . --check`
 
+If you installed with `bj plugin install bjrme`, the program is in
+`Resources/Server/RacePrep/generator/`, in the `windows` or `linux` folder.
+
 It lists the parts that would be built and changes nothing. Leave out `--check`
 to build the parts without starting BeamMP. Add `--verbose` for more detail.
 
@@ -154,9 +169,12 @@ Type `bjrme update` in the server console. It downloads the new version and
 installs it the next time you start the server with the launcher. See the
 [usage guide](USAGE.md#beammp-console-commands) for all console commands.
 
-If you installed with `bj plugin install bjrme` and never added the full
-download, `bjrme update` says "standalone executable missing". Stop the server
-and unzip the new **Play** download into the server folder instead.
+If you installed with `bj plugin install bjrme`, `bjrme update` only tells you
+whether there's a new version. To install it, stop the server, unzip the new
+`bjrme-beamjoy-plugin.zip` from the
+[download page](https://github.com/Sillyw0rld/bjr-motorsport-expansion-public/releases/latest)
+into the server folder and start the server again. If you use the launcher, keep
+to `bjrme update` instead.
 
 Updates never touch your own swap engines in `BJRME-donors/custom/`, your
 settings, or your rules, ratings and history.

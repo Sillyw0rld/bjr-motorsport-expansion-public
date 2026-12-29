@@ -18,6 +18,8 @@ from generation_lock import generation_busy
 
 PLACEHOLDER = 'OWNER/REPOSITORY'
 MANIFEST = 'bjrme-release.json'
+PLUGIN_MANIFEST = 'Resources/Server/RacePrep/plugin-release.json'  # installed with BeamJoy's `bj plugin install`
+PLUGIN_ASSET = 'bjrme-beamjoy-plugin.zip'
 MAX_DOWNLOAD = 512 * 1024 * 1024
 
 
@@ -62,7 +64,8 @@ def check(root):
         return {'status': 'not-configured', 'message': 'Future release page: https://github.com/OWNER/REPOSITORY/releases; configure updates.json when published'}
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
         raise ValueError('repository must be GitHub OWNER/REPOSITORY')
-    manifest = json.loads((root / MANIFEST).read_text(encoding='utf8'))
+    plugin = not (root / MANIFEST).exists() and (root / PLUGIN_MANIFEST).exists()
+    manifest = json.loads((root / (PLUGIN_MANIFEST if plugin else MANIFEST)).read_text(encoding='utf8'))
     current = manifest['version']
     # an update keeps the installed edition: Play (bundled donors) or Custom (none)
     edition = manifest.get('edition', 'play')
@@ -73,6 +76,12 @@ def check(root):
     if release.get('draft') or release.get('prerelease'):
         raise ValueError('Only published stable releases are accepted')
     newer = version(latest) > version(current)
+    if plugin:
+        message = f'Installed {current}; latest {latest}: https://github.com/{repo}/releases'
+        if newer:
+            message += (f'. To update, stop the server and unzip {PLUGIN_ASSET} from that page into the server folder; your data stays')
+        return {'status': 'available' if newer else 'up-to-date', 'current': current, 'latest': latest,
+                'url': f'https://github.com/{repo}/releases', 'asset': None, 'message': message}
     platform = 'windows' if sys.platform == 'win32' else 'linux'
     assets = [a for a in release.get('assets', []) if a.get('name', '').lower() == f'bjrme-{edition}-{platform}-x64.zip']
     return {'status': 'available' if newer else 'up-to-date', 'current': current, 'latest': latest,

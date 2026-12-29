@@ -33,12 +33,17 @@ function M.classOf(pi)
     end
     return 'E'
 end
+-- A trim goes by its .pc file name. Mod authors put engine sizes and gearboxes
+-- in it, like "2.0 Sport (M)". Never a path: no slashes, no dot at either end,
+-- no two dots in a row.
+function M.trimName(name)
+    return type(name)=='string' and #name<=128 and name:match('^[%w_ %.()%-]+$')~=nil and
+        not name:find('..',1,true) and name:sub(1,1)~='.' and name:sub(-1)~='.'
+end
 function M.validate(p,identity,constants)
     if type(p)~='table' then return nil,'Invalid payload' end
-    for _,field in ipairs({'model','config'}) do
-        local pattern=field=='config' and '^[%w_ %-]+$' or '^[%w_-]+$'
-        if type(p[field])~='string' or #p[field]>128 or not p[field]:match(pattern) then return nil,'Invalid '..field end
-    end
+    if type(p.model)~='string' or #p.model>128 or not p.model:match('^[%w_-]+$') then return nil,'Invalid model' end
+    if not M.trimName(p.config) then return nil,'Invalid config' end
     if p.ratingRevision~=nil and constants and constants.rawRevision and p.ratingRevision~=constants.rawRevision then return nil,'Outdated rating formula' end
     local raw={}
     local src=type(p.raw)=='table' and p.raw or p

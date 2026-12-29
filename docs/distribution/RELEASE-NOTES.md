@@ -1,3 +1,39 @@
+# v2.42.0 beta: `bj plugin install bjrme` now builds upgrade parts too
+
+## What's new
+
+- **Installing from the server console gives you everything.** `bj plugin install bjrme` now
+  includes the parts builder and the swap engines. After the restart, your server builds the upgrade
+  parts for your Automation cars in the background and tells you when to type `reloadmods`. Before,
+  this command installed BJR:ME without them. It needs BeamJoy-Revived 2.3.0 or newer; see the
+  [installation guide](INSTALLATION.md#install-from-the-server-console).
+
+## What's fixed
+
+- **Modded cars with dots or brackets in a configuration's name get a rating.** Some car mods name
+  their configurations like "2.0 Sport (M)" or "Cup Car (10)". The server refused those names, so
+  the car had no class or PI for the other players and couldn't get ready for a race. One-make
+  races can now be set to such a configuration too.
+- **One car without visible wheels no longer stops everyone's upgrade parts.** Automation can export
+  a car with its wheels hidden. With one of those on the server, the parts builder stopped and none
+  of your Automation cars got new parts. Now that car gets its parts like the others.
+
+## What's changed
+
+- Files the mod didn't use were removed from the download.
+
+## For server owners
+
+- **Update with the launcher:** type `bjrme update` in the server console and restart with the start
+  script, or stop the server and unzip the new download over your server folder.
+- **If you installed with `bj plugin install bjrme`:** stop the server and unzip
+  `bjrme-beamjoy-plugin.zip` over your server folder. Don't run the install command again: that
+  starts BJR:ME fresh, without your drivers, ratings, seasons and rules.
+- Your server rebuilds its upgrade parts once (a couple of minutes), and players download those cars
+  again the first time they join. Server data (ratings, drivers, crews, seasons, rules) is kept.
+
+---
+
 # v2.41.0 beta: class badges in the car picker, more upgrades for BeamNG cars, a bigger radar that warns earlier
 
 The first update since 2.39.2. The vehicle selector shows each car's class and PI range, BeamNG's

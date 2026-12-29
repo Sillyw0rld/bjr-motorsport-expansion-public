@@ -52,6 +52,24 @@ class Sources(unittest.TestCase):
         self.assertEqual(supersoft['ktsCompound'], 'supersoft')
         self.assertAlmostEqual(supersoft['ratingGripScale'], 1.05 / 1.03, places=6)
 
+    def test_car_without_visible_tyres(self):
+        # Automation can export a car with no visible wheels; one such car must not
+        # stop the parts of every car on the server. A tyre row without a scale still does.
+        source = {'model': 'fixture', 'axle': 'front', 'part': 'Camso_wheels_front_fixture',
+                  'title': 'Car 200/50/18 Radial Sport Steel Front Wheels', 'compound': 'sport',
+                  'tireWidthMM': 200, 'coefficients': {k: 1 for k in audit.FIELDS}, 'sourceSha256': 'test'}
+        def raw(row):
+            return ('{"Camso_wheels_front_fixture":{"information":{"name":"Original"},'
+                    '"slotType":"Camso_wheels_front",\n"flexbodies":[\n["mesh", "[group]:", "nonFlexMaterials"]' + row + '],\n'
+                    '"variables":[\n["$tireStiffnessMult_F", "range", "", "Wheels", 1, 0.1, 3]],\n'
+                    '"pressureWheels":[{"hubWidth":0.2},{"tireWidth":0.2},'
+                    + ','.join('{"' + k + '":0.7}' for k in audit.FIELDS) + ']}}').encode()
+        name, text, info = tyres.build(source, source, 'sport', 40, raw(''))
+        self.assertEqual(json.loads(text)[name]['pressureWheels'][1]['tireWidth'], .24)
+        self.assertEqual(info['widthMM'], 240)
+        with self.assertRaisesRegex(ValueError, 'Unexpected tyre mesh layout'):
+            tyres.build(source, source, 'sport', 40, raw(',\n["fixture_tyre", ["tire_FL"], []]'))
+
     def test_automation_race_compound_names(self):
         self.assertEqual(audit.compound('GT 225/55/17 Radial Medium Race Alloy Rear Wheels'), 'race_medium')
         self.assertEqual(audit.compound('Osti 265/30/20 Radial Hard Race Alloy Front Wheels'), 'race_hard')
