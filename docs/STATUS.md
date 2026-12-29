@@ -1,8 +1,8 @@
 # Current status: open beta
 
-This is documentation for the next **2.26.1 beta**, covering changes since the
-2.16 public release. BJR:ME has been used on the maintainer's server; that does
-not mean every new feature below has been exercised in a real multiplayer race.
+This page covers the current public beta. BJR:ME is used on the maintainer's
+server; that does not mean every feature below has been exercised in a real
+multiplayer race.
 
 ## What has been checked
 
@@ -12,7 +12,7 @@ not mean every new feature below has been exercised in a real multiplayer race.
 | BeamNG factory/add-on parts | Earlier isolated-game part checks; factory configuration matching checked against saved car information | Tyre PI accuracy and wider model coverage |
 | Rubbered line, marbles, wind and weather | Earlier in-game visual checks and maintainer-server use | Different maps, graphics settings and long sessions |
 | BJR pits | Pinned installed API/source review; offline public helper/registration, fuel, HUD and pit-lap tests | Actual pit entry/service/exit, KTS wear/heat preservation, tow and penalties with two players |
-| BJR phase weekends and HUD | Automated phase/grid/result checks and browser previews | A full race night on a compatible phase-enabled BJR build |
+| BJR phase weekends and HUD | Automated phase/grid/result checks and browser previews | A full race night on BeamJoy-Revived 2.1.1 or newer |
 | Verified/class Rivals, weekly targets, ghosts and moderation | Automated timing/gate/configuration and recorded-car checks; visual previews | Real network timing, ghost playback, reconnects and map changes |
 | Awards, presets, shared tunes and strategy | Automated logic and UI checks | Race-night awards, tune exchange and fuel use across more cars |
 | Licences, XP, medals, achievements and titles | Automated rules, recovery and copied-history import checks; browser previews | Real BJR event ordering and end-to-end multiplayer progress |
@@ -27,9 +27,10 @@ See [how changes are tested](methodology/TESTING.md) for the wider process.
 
 ## Requirements and known limitations
 
-- **Weekends require BJR phases.** The bridge names 2.0.1 as its minimum, but
-  released BJR 2.0.1 has no phases. Use a compatible phase-enabled development
-  build and read the startup BJR API capability lines before scheduling an event.
+- **Full race weekends and pit stops need BeamJoy-Revived 2.1.1 or newer**
+  (2.3.0 recommended). On 2.0.1, weekends run in classic mode: BJR:ME times
+  practice and qualifying, and the race is a normal BJR race. The server console
+  says which mode you have when it starts.
 - **Verified Rivals needs BeamMP Server 3.9.4+ APIs:** server time, raw vehicle
   positions and received vehicle configurations. Missing APIs disable runs.
   Strong jitter can invalidate a lap. Server-observed checks cannot prove

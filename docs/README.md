@@ -1,9 +1,10 @@
 # Documentation
 
 ## Play and run a server
-- [v2.39.2 beta release notes](distribution/RELEASE-NOTES.md): highlights, upgrade steps and beta limits.
+- [Latest release notes](distribution/RELEASE-NOTES.md): highlights, upgrade steps and beta limits.
 - [Everyday use](distribution/USAGE.md): join, upgrade, tune, race and manage updates.
 - [Installation](distribution/INSTALLATION.md): step-by-step server setup, hosting panels and fixing problems.
+- [Picture gallery](https://github.com/Sillyw0rld/bjr-motorsport-expansion-public/tree/main/docs/artwork/menus): every menu, with short captions.
 - [Custom donors](distribution/CUSTOM-DONORS.md): add your own engines and drivetrains.
 - [BeamNG cars in the workshop](distribution/NATIVE-FACTORY-PARTS.md): factory parts and race rules.
 
@@ -19,4 +20,4 @@
 - [Credits](../CREDITS.md) and [notices](../NOTICE)
 - [Contributing](../CONTRIBUTING.md) and [governance](../GOVERNANCE.md)
 
-Pit races on compatible BJR development builds: [setup and limits](distribution/PITS.md).
+Pit stops with BeamJoy-Revived 2.1.1 or newer: [setup and limits](distribution/PITS.md).

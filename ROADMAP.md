@@ -6,11 +6,11 @@ findings; nothing planned below has a fixed date.
 ## Done in the current beta
 
 - **BJR event integration:** phase weekends share one lobby, with race-only
-  results and BJR-owned timing/penalties. This needs a phase-enabled BJR build;
-  released BJR 2.0.1 does not have phases.
+  results and BJR-owned timing/penalties. This needs BeamJoy-Revived 2.1.1
+  or newer; 2.0.1 runs weekends in classic mode.
 - **BJR pit integration:** native pit controls and fuel rules, fresh fitted-compound
   tyre sets, repair-only KTS state preservation, and pit laps excluded from Motorsport
-  best laps. Requires a compatible development build; multiplayer checks pending.
+  best laps. Requires BeamJoy-Revived 2.1.1 or newer; multiplayer checks pending.
 - **Competition:** verified/class Rivals, weekly targets, lap ghosts, awards,
   presets/spec cars, live race-gap estimates, shared tunes and fuel strategy.
 - **Progression:** licences, XP/levels, medals with provisional confirmation,
@@ -26,10 +26,8 @@ Implemented does not mean every feature is live-tested. See
 ## Next up
 
 - **Open beta feedback:** fix reports from other servers and setups.
-- **Race nights on the maintainer's server:** exercise weekends on a compatible
-  BJR build, the HUD, caps, marbles and the new competition/progression features.
-- **Screenshots:** refresh the HUD, vehicle selector and before/after dyno; take
-  the new feature shots marked in the README.
+- **Race nights on the maintainer's server:** exercise full weekends, pit stops, the HUD, caps, marbles and the new competition/progression features.
+- **Screenshots:** a new picture of the race HUD on track.
 
 ## Planned
 
@@ -59,7 +57,7 @@ Implemented does not mean every feature is live-tested. See
 
 ## Known limitations
 
-See [current status](docs/STATUS.md) for phase-build requirements, Rivals
+See [current status](docs/STATUS.md) for BeamJoy-Revived versions, Rivals
 verification limits, native tyres, data recovery and live checks. Factory
 engine swaps/induction and other factory parts still follow their own upgrade
 caps; they do not acquire Street/Sport/Race labels. X class remains for extreme

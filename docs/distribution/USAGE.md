@@ -293,21 +293,16 @@ from what your BeamJoy-Revived offers, and prints the choice in the console.
 
 | | **Full weekend** | **Classic weekend** |
 | --- | --- | --- |
-| Needs | A BJR build with race phases (development builds; tested with build 2488) | Any BJR 2.0.1+, including the released 2.0.1 |
+| Needs | BeamJoy-Revived 2.1.1 or newer (2.3.0 recommended) | BeamJoy-Revived 2.0.1 |
 | Practice / qualifying | BJR phases inside one event and lobby | BJR:ME timed sessions in free roam on the weekend's track |
 | Race | Same BJR event | A normal BJR race lobby; any player opens it in BeamJoy's race menu |
 | Grid | From qualifying, reverse or handicap | The same, applied by BJR's grid hook when the countdown starts |
 | Penalties | Inside BJR's standings and totals | Added by BJR:ME to its own results (BJR's standings show times without them) |
 
 **Classic mode** is used when BJR has no race phases. A yellow block in the server
-console then explains it and how to switch. To try a BJR development build, run
-`bj update channel development`, then `bj update`, then restart BeamMP.
-Development builds are test snapshots of BJR's newest code. To go back, run
-`bj update channel release`: the next BJR release then installs as usual. To
-return to the release straight away, stop BeamMP and restore the previous copy
-BJR moved to `BeamJoyData/update/backup-...`, or reinstall the release ZIP. Saved
-BJR data is not touched. BJR:ME switches to full weekends by itself on the next
-start once phases are available.
+console then explains it. To switch, update BeamJoy-Revived to 2.1.1 or newer:
+type `bj update` in the server console, then restart BeamMP. BJR:ME uses full
+weekends by itself from the next start.
 
 On a BJR without phases, also: licence, skill and safety minimums are checked at
 Ready rather than Join, and the Most places gained, Comeback and Cleanest driver
