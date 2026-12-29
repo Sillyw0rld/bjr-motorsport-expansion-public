@@ -42,4 +42,18 @@ u.command('bjrme get ddp');assert(#commands==1 and commands[1]:find('%-%-optiona
 files['.bjrme-optional/request-'..u.pending.id..'.json']={status='staged',message='DDP 2.0 verified and staged',requestId=u.pending.id}
 u.tick();assert(not u.pending and logs[#logs]:find('verified and staged'))
 u.command('bjrme optional');assert(commands[#commands]:find('%-%-optional%-check'))
+-- installed with BeamJoy's `bj plugin install` (2026-12-29): no launcher, so
+-- nothing is ever staged; `update` checks and the result says what to do
+o.generator=function() return './Resources/Server/RacePrep/generator/linux/bjrme-generator',true end
+o.exists=function() return false end
+u=U.new(o);u.nextCheck=t+1e9;commands={}
+u.command('bjrme update')
+assert(#commands==1 and commands[1]:find('generator/linux/bjrme%-generator" ') and commands[1]:find('%-%-update%-check') and not commands[1]:find('stage'),commands[1])
+u=U.new(o);u.nextCheck=t+1e9;commands={}
+files[status].mods[2].page='https://example.org/ddp'
+u.command('bjrme get ddp');assert(#commands==0 and logs[#logs]:find('https://example.org/ddp',1,true) and logs[#logs]:find('Resources/Client'))
+u.command('bjrme get kts');assert(#commands==0 and logs[#logs]:find('bjrme optional'),'page unknown yet')
+u.command('bjrme optional');assert(#commands==1 and commands[1]:find('%-%-optional%-check'))
+o.generator=function() end;u=U.new(o);commands={}
+u.command('bjrme update');assert(#commands==0 and logs[#logs]:find('executable missing'))
 print('PASS: console-only release commands, disabled placeholder, periodic background checks, stale-result and overlap guards; optional mods reminders, ignore and get')

@@ -17,6 +17,10 @@ class GenerationBusy(RuntimeError):
     pass
 
 
+class GenerationRunning(GenerationBusy):
+    """A live generator holds the lock; it frees it when it finishes."""
+
+
 @contextmanager
 def generation_lock(state_dir):
     state_dir = Path(state_dir)
@@ -41,14 +45,14 @@ def generation_lock(state_dir):
                     msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
                 except OSError as error:
                     if error.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
-                        raise GenerationBusy('Another generator is running; try again when it finishes') from error
+                        raise GenerationRunning('Another generator is running; try again when it finishes') from error
                     raise
             else:
                 import fcntl
                 try:
                     fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError as error:
-                    raise GenerationBusy('Another generator is running; try again when it finishes') from error
+                    raise GenerationRunning('Another generator is running; try again when it finishes') from error
             locked = True
             # Catch an older generator that acquired its directory while we
             # opened the guard. Updating an installed tool requires no generator

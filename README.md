@@ -114,7 +114,7 @@ move or remove it and it stays that way.
 ## Hosting a server
 
 ### What you need
-- **BeamNG.drive 0.40** and a **BeamMP server** (version 3.9.4 or newer for the checked
+- **BeamNG.drive 0.40 or newer** (tested on 0.41.0) and a **BeamMP server** (version 3.9.4 or newer for the checked
   Challenges laps).
 - **BeamJoy-Revived 2.0.1 or newer**, installed first.
 - Windows or Linux (64-bit). You don't need to install Python or anything else.
@@ -164,9 +164,9 @@ With **BeamJoy-Revived 2.3.0 or newer**, type this in the server console, then r
 bj plugin install bjrme
 ```
 
-This is the quickest way to get BJR:ME running. It doesn't include the tool that builds upgrade
-parts for your Automation cars, the swap engines, or what `bjrme update` needs. To add those, stop
-the server and do steps 2 and 3 above with the **Play** download.
+This is the quickest way to get BJR:ME running, with the parts builder and swap engines included.
+After the restart it builds the upgrade parts for your Automation cars in the background, which
+takes a few minutes, and tells you when to type `reloadmods`.
 
 **Use this command for the first install only.** Running it again starts BJR:ME fresh, without your
 drivers, ratings, seasons and rules. To update, see the

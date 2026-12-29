@@ -233,7 +233,7 @@ local function sanitize(input, base)
         minSafety = choice(input.minSafety, { "", "F", "E", "D", "C", "B", "A", "S" }, base.minSafety or ""),
         seriesName = type(input.seriesName)=='string' and input.seriesName:gsub('%c',' '):sub(1,80) or base.seriesName or '',
         specModel = type(input.specModel)=='string' and (input.specModel=='' or input.specModel:match('^[%w_-]+$')) and input.specModel:sub(1,128) or base.specModel or '',
-        specConfig = type(input.specConfig)=='string' and (input.specConfig=='' or input.specConfig:match('^[%w_ %-]+$')) and input.specConfig:sub(1,128) or base.specConfig or '',
+        specConfig = (input.specConfig=='' or RatingStore.trimName(input.specConfig)) and input.specConfig or base.specConfig or '',
         yellowFlags = bool(input.yellowFlags, base.yellowFlags),
         startLights = bool(input.startLights, base.startLights),
         falseStartPenaltySeconds = number(input.falseStartPenaltySeconds, base.falseStartPenaltySeconds, 0, 60),
@@ -1422,8 +1422,9 @@ local function writeJson(path, value)
     os.remove(path) -- Windows cannot rename over an existing file
     return os.rename(path .. ".tmp", path) and true or false
 end
-releaseUpdates=dofile(pluginPath..'/ReleaseUpdates.lua').new({path=pluginPath,exists=FS.Exists,read=readJson,write=writeJson,
-    execute=os.execute,now=os.time,windows=MP.GetOSName and MP.GetOSName()=='Windows',log=log})
+local onWindows=MP.GetOSName and MP.GetOSName()=='Windows'
+releaseUpdates=dofile(pluginPath..'/ReleaseUpdates.lua').new({path=pluginPath,generator=function() return partsUpdater.generator(pluginPath,FS.Exists,onWindows) end,exists=FS.Exists,read=readJson,write=writeJson,
+    execute=os.execute,now=os.time,windows=onWindows,log=log})
 -- Motorsport settings: "Don't remind me" for one optional mod
 function RacePrepOptionalIgnore(playerID, data)
     local ok, p = pcall(Util.JsonDecode, data or "")

@@ -10,6 +10,17 @@
 -- this only runs at startup.
 local U = {}
 
+--- the compiled parts generator: beside the server program (the full download),
+--- else inside this plugin's own folder, which is all BeamJoy's
+--- `bj plugin install` unpacks. Second result: true for the plugin's own copy
+function U.generator(path, exists, windows)
+    local name = windows and 'bjrme-generator.exe' or 'bjrme-generator'
+    local full = './bjrme-generator/' .. name
+    if exists(full) then return full, false end
+    local own = path .. '/generator/' .. (windows and 'windows/' or 'linux/') .. name
+    if exists(own) then return own:match('^[/.]') and own or own:match('^%a:') and own or './' .. own, true end
+end
+
 function U.start(o)
     local windows = o.osName == 'Windows'
     -- Public installs: the launcher (start-bjrme-server) builds parts before
@@ -21,16 +32,18 @@ function U.start(o)
             o.log('Upgrade parts: built by start-bjrme-server before the server started')
             return false
         end
-        local exe = windows and 'bjrme-generator\\bjrme-generator.exe' or './bjrme-generator/bjrme-generator'
-        if not o.exists(windows and 'bjrme-generator/bjrme-generator.exe' or exe) then
+        local exe, own = U.generator(o.path, o.exists, windows)
+        if not exe then
             o.logWarn('Upgrade parts: bjrme-generator is missing; start the server with start-bjrme-server to build parts for new cars')
             return false
         end
+        if windows then exe = exe:gsub('^%./', ''):gsub('/', '\\') end
         local result = o.path .. '/updater/last-run.json'
         local cmd = string.format('"%s" --beammp . --result "%s" > "%s/updater/last-run.log" 2>&1', exe, result, o.path)
         o.execute(windows and ('start "" /B ' .. cmd) or (cmd .. ' &'))
         U.pending = { result = result, started = o.now(), o = o, windows = windows, log = o.path .. '/updater/last-run.log' }
-        o.log('Upgrade parts: server started without start-bjrme-server; checking for new cars in the background')
+        o.log(own and 'Upgrade parts: checking for new cars in the background'
+            or 'Upgrade parts: server started without start-bjrme-server; checking for new cars in the background')
         return true
     end
     local dir = o.path .. '/updater/tools'
@@ -67,7 +80,8 @@ function U.poll()
     if r.status == 'up-to-date' then
         o.log('Upgrade parts: every car has its parts')
     elseif r.status == 'updated' then
-        o.log(string.format('Upgrade parts generated for %d new car(s) in %s s: %s', #cars, tostring(r.seconds), table.concat(cars, ', ')))
+        o.log(#cars == 0 and 'Upgrade parts are ready'
+            or string.format('Upgrade parts generated for %d new car(s) in %s s: %s', #cars, tostring(r.seconds), table.concat(cars, ', ')))
         local tmux, pane = o.getenv('TMUX'), o.getenv('TMUX_PANE')
         local sock = type(tmux) == 'string' and tmux:match('^([^,]+)')
         if not p.windows and sock and type(pane) == 'string' and pane:match('^%%%d+$') then

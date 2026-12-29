@@ -20,6 +20,8 @@ Layout (extract into the BeamMP server folder):
 Nothing is added to BeamJoy-Revived's folders.
 
 usage: python3 -I build_release.py --edition play|custom [--output dist/<name>.zip] [-v]
+       python3 -I build_release.py --plugin <play-linux.zip> <play-windows.zip>
+The second form makes bjrme-beamjoy-plugin.zip from the two finished Play zips.
 """
 import argparse
 import hashlib
@@ -39,12 +41,41 @@ SERVER_FILES = {'RacePrep.lua', 'BJRHost.lua', 'BJRApi.lua', 'RatingStore.lua', 
                 'ResultHistory.lua', 'Persistence.lua', 'Rivals.lua','RivalsSessions.lua','RivalsVerification.lua','RivalsBeamMP.lua','RivalsModeration.lua','NativeIdentity.lua','native-identity.json','SharedTunes.lua','DriverRating.lua','Licences.lua','Progression.lua','ProgressionRewards.lua','ProgressionBackfill.lua','Crews.lua','Seasons.lua','League.lua','RaceAwards.lua','WeeklyRivals.lua','SeriesCatalogue.lua','DiscordAwards.lua','RivalNotices.lua','EventPresets.lua','Challenges.lua','ChallengeCatalogue.lua','AutoRating.lua','ClassBuild.lua','AnchorSelection.lua','engine-potential.example.json','EnginePotentialSettings.lua','EnginePotentialDefaults.lua','series-native-cars.json','awards-discord.example.json', 'PartsUpdater.lua', 'ReleaseUpdates.lua', 'MotorsportSettings.lua', 'Weekend.lua', 'updates.example.json', 'ratings-seed.json', 'rules.example.json'}
 
 
+PLUGIN = 'Resources/Server/RacePrep/'
+# BeamJoy's `bj plugin install bjrme` takes the release's FIRST zip, and GitHub
+# lists a release's files alphabetically: this name must sort before bjrme-custom-*
+PLUGIN_ZIP = 'bjrme-beamjoy-plugin.zip'
+EXECUTABLES = {'bjrme-generator/bjrme-generator', PLUGIN + 'generator/linux/bjrme-generator'}
+
+
 def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
 
 
 def files(root):
     return sorted(p for p in root.rglob('*') if p.is_file() and '__pycache__' not in p.parts)
+
+
+def client_lua(root=ROOT):
+    """The client Lua files a release ships: exactly packaging/client-files.txt.
+    A file outside that list stops the build, unless this checkout names it as private."""
+    def listed(path):
+        lines = (l.strip() for l in path.read_text().splitlines())
+        return [l for l in lines if l and not l.startswith('#')]
+    ship = set(listed(root / 'packaging/client-files.txt'))
+    private_list = root / 'tools/public-exclude.txt'
+    private = listed(private_list) if private_list.is_file() else []
+    exact = {l for l in private if not l.endswith(('/', '*'))}
+    prefixes = tuple(l.rstrip('*') for l in private if l.endswith(('/', '*')))
+    found = {p.relative_to(root / 'client').as_posix() for p in files(root / 'client') if p.suffix == '.lua'}
+    found = {n for n in found if not n.startswith('lua/ge/extensions/BJI/')}  # legacy ImGui windows
+    held = {n for n in found if 'client/' + n in exact or ('client/' + n).startswith(prefixes)}
+    for problem, names in (('not in packaging/client-files.txt', found - ship - held),
+                           ('listed to ship but private', ship & held),
+                           ('listed to ship but missing', ship - found)):
+        if names:
+            raise ValueError('Client files ' + problem + ': ' + ', '.join(sorted(names)))
+    return ship
 
 
 def archive(items, symlinks=()):
@@ -54,7 +85,7 @@ def archive(items, symlinks=()):
             info = zipfile.ZipInfo(name, date_time=(2026, 10, 15, 0, 0, 0))
             info.create_system = 3
             info.compress_type = zipfile.ZIP_DEFLATED
-            mode = 0o120777 if name in symlinks else (0o100755 if name.endswith('.sh') or name == 'bjrme-generator/bjrme-generator' else 0o100644)
+            mode = 0o120777 if name in symlinks else (0o100755 if name.endswith('.sh') or name in EXECUTABLES else 0o100644)
             info.external_attr = mode << 16
             z.writestr(info, data)
     return out.getvalue()
@@ -69,13 +100,14 @@ def build(output, verbose=False, generator_dir=None, source_only=False, edition=
     commit = git('rev-parse', 'HEAD')
     dirty = bool(git('status', '--porcelain'))
     version = f'{VERSION}.{build_no}'
+    ship = client_lua()
     client = {}
     for p in files(ROOT / 'client'):
         name = p.relative_to(ROOT / 'client').as_posix()
         if name.startswith('lua/ge/extensions/BJI/') or name.startswith('vehicles/'):
             continue  # legacy ImGui windows; generated parts are made per server
-        if name == 'lua/vehicle/extensions/raceprepTelem.lua':
-            continue  # dev calibration recorder — never shipped (build.py --dev for local use)
+        if name.endswith('.lua') and name not in ship:
+            continue
         if name.startswith('native/vehicles/'):
             name = name[len('native/'):]  # BeamNG cars' parts ship ready-made, both editions
         if name.startswith('lua/ge/extensions/raceprep/career/'):
@@ -146,6 +178,44 @@ def build(output, verbose=False, generator_dir=None, source_only=False, edition=
                       'edition': edition, 'bytes': output.stat().st_size, 'commit': commit, 'dirty': dirty}, indent=2))
 
 
+def build_plugin(play_zips, output=None):
+    """The zip for BeamJoy's `bj plugin install bjrme`. That installer unpacks only
+    one plugin folder and one client zip, so the parts generator (both systems) and
+    the bundled donors go inside the plugin folder. Everything comes unchanged from
+    the two finished Play zips."""
+    payload, version = {}, None
+    for system, path in zip(('linux', 'windows'), play_zips, strict=True):
+        exe = 'bjrme-generator/bjrme-generator' + ('.exe' if system == 'windows' else '')
+        with zipfile.ZipFile(path) as z:
+            manifest = json.loads(z.read('bjrme-release.json'))
+            if manifest['edition'] != 'play' or exe not in z.namelist():
+                raise ValueError(f'{path} is not the Play zip for {system}')
+            if version and version != (manifest['version'], manifest['commit']):
+                raise ValueError('The two Play zips are from different builds')
+            version = (manifest['version'], manifest['commit'])
+            for info in z.infolist():
+                if info.is_dir():
+                    continue
+                name = info.filename
+                if name.startswith('bjrme-generator/'):
+                    if info.external_attr >> 16 & 0o170000 == 0o120000:
+                        raise ValueError('BeamJoy cannot install a link: ' + name)
+                    name = PLUGIN + 'generator/' + system + name[len('bjrme-generator'):]
+                elif system == 'windows':
+                    continue
+                elif name.startswith('BJRME-donors/default/'):
+                    name = PLUGIN + 'donors' + name[len('BJRME-donors'):]
+                elif not name.startswith(PLUGIN) and name not in ('Resources/Client/BJR_RacePrep.zip', 'LICENSE', 'LICENSING.md', 'NOTICE', 'CREDITS.md', 'README.md'):
+                    continue
+                payload[name] = z.read(info)
+    payload[PLUGIN + 'plugin-release.json'] = (json.dumps({'format': 1, 'version': version[0], 'edition': 'play', 'commit': version[1]}, indent=2) + '\n').encode()
+    output = Path(output or ROOT / 'dist' / PLUGIN_ZIP)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(archive(payload))
+    print(json.dumps({'archive': str(output), 'version': version[0], 'sha256': hashlib.sha256(output.read_bytes()).hexdigest(),
+                      'edition': 'plugin', 'bytes': output.stat().st_size, 'commit': version[1]}, indent=2))
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--output', type=Path)
@@ -154,5 +224,9 @@ if __name__ == '__main__':
     ap.add_argument('--source-only', action='store_true', help='developer archive, requires Python; not a public standalone release')
     ap.add_argument('--edition', choices=EDITIONS, default='play',
                     help='play: with the bundled conversion donors; custom: without (the administrator adds their own)')
+    ap.add_argument('--plugin', type=Path, nargs=2, metavar=('LINUX', 'WINDOWS'),
+                    help='build the zip for `bj plugin install bjrme` from the two finished Play zips')
     a = ap.parse_args()
+    if a.plugin:
+        raise SystemExit(build_plugin(a.plugin, a.output))
     build(a.output, a.verbose, a.generator_dir, a.source_only, a.edition)

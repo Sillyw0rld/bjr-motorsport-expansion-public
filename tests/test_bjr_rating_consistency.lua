@@ -55,6 +55,11 @@ assert(testAPI.fields[#testAPI.fields].pi==595,'public native-results labels use
 -- New setup on that exact grid vehicle updates the frozen rating promptly.
 p.parts={a='part2'};p.pi=600;RacePrepComputedRating(0,encode(p))
 assert(testAPI.cars(0)[1].pi==609 and testAPI.fields[#testAPI.fields].pi==609)
+-- A trim with an engine size and gearbox in its name is rated like any other.
+p.config='2.0 Sport (M)';p.parts={a='part2b'};p.pi=610;RacePrepComputedRating(0,encode(p))
+assert(testAPI.cars(0)[1].pi==619,'trim names with dots and brackets get their rating')
+p.config='Race setup';p.parts={a='part2'};p.pi=600;RacePrepComputedRating(0,encode(p))
+assert(testAPI.cars(0)[1].pi==609)
 run.state='RACE';metadata()
 p.parts={a='part3'};p.pi=720;RacePrepComputedRating(0,encode(p))
 assert(testAPI.cars(0)[1].pi==731,'current car reflects a later setup')

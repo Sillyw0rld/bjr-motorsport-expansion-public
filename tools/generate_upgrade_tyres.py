@@ -136,12 +136,15 @@ def build(source, donor, compound, offset, raw):
     factor = width / source['tireWidthMM']
     rows = text.splitlines()
     changed_meshes = 0
+    # Automation can export a car with no visible wheels: its wheel part has no
+    # tyre mesh row, so a wider tyre has nothing to scale.
+    has_mesh = any(re.search(r'^\s*\["[^"$\n]*(?:tyre|tire)[^"\n]*"\s*,\s*\[', row, flags=re.I) for row in rows)
     for i, row in enumerate(rows):
         if re.search(r'^\s*\["[^"\n]*(?:tyre|tire)', row, flags=re.I):
             rows[i], n = re.subn(r'("scale"\s*:\s*\{\s*"x"\s*:\s*)([-+\d.eE]+)',
                                   lambda m: m[1] + str(float(m[2]) * factor), row)
             changed_meshes += n
-    if offset and changed_meshes != 2:
+    if offset and changed_meshes != (2 if has_mesh else 0):
         raise ValueError(f'Unexpected tyre mesh layout for {source["model"]}/{source["axle"]}: {changed_meshes}')
     text = '\n'.join(rows) + '\n'
     return part_name, text, {'name': title, 'kind': 'tyre', 'model': source['model'], 'axle': source['axle'],

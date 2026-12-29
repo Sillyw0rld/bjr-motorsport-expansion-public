@@ -59,4 +59,19 @@ assert(U.start(o)==false and #o.cmds==0 and o.warns[1]:find('start%-bjrme%-serve
 o=make();o.exists=public(false,true);U.start(o)
 o.files[P]={status='failed',error='A release update is pending/running; stop BeamMP and use start-bjrme-server before generating',finishedAt=0}
 assert(U.poll() and o.warns[1]:find('update is pending') and o.warns[1]:find('last%-run%.log'),'a staged update says to use the launcher')
+-- installed with BeamJoy's `bj plugin install` (2026-12-29): the generator is
+-- inside the plugin's own folder, one per system
+local G='Resources/Server/RacePrep/generator/'
+local function own(name) return function(p) return p:find('preflight-required.json',1,true)~=nil or p==G..name end end
+o=make();o.exists=own('linux/bjrme-generator')
+assert(U.start(o) and o.cmds[1]:find('^"%./Resources/Server/RacePrep/generator/linux/bjrme%-generator" %-%-beammp %. %-%-result') and o.cmds[1]:find('&$'),o.cmds[1])
+assert(o.logs[1]:find('checking for new cars') and not o.logs[1]:find('start%-bjrme%-server'),'no mention of a launcher this install does not have')
+o.files[P]={status='updated',newCars={},seconds=60,finishedAt=0}
+assert(U.poll() and o.logs[2]=='Upgrade parts are ready' and o.warns[1]:find('reloadmods'),'parts built by the previous start are delivered too')
+o=make(nil,'Windows');o.exists=own('windows/bjrme-generator.exe')
+assert(U.start(o) and o.cmds[1]:find('"Resources\\Server\\RacePrep\\generator\\windows\\bjrme%-generator%.exe"'),o.cmds[1])
+o=make(nil,'Windows');o.exists=own('linux/bjrme-generator')
+assert(U.start(o)==false and #o.cmds==0,'never the other system\'s generator')
+assert(select(2,U.generator('x',function() return true end,false))==false,'the full download\'s generator comes first')
+assert(U.generator('/srv/RacePrep',function(p) return p:find('^/srv')~=nil end,false)=='/srv/RacePrep/generator/linux/bjrme-generator','absolute paths stay absolute')
 print('PASS: parts updater runs in the background at startup (Python on developer installs, the compiled generator on public installs started without the launcher); reloadmods via tmux, else the admin is told; failures keep the server running')

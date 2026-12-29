@@ -63,6 +63,18 @@ def source_row(path, role):
         raise ValueError(f'{path.name}: {e}') from e
 
 
+def default_folder(root):
+    """Where the bundled donors are: in the donor root, or, on a server set up with
+    BeamJoy's `bj plugin install`, in the plugin's own folder (the only one that
+    installer unpacks). A full download never falls back: its Custom edition has
+    no bundled donors on purpose."""
+    if not (root / 'default').is_dir() and not (root.parent / 'bjrme-release.json').exists():
+        own = root.parent / 'Resources/Server/RacePrep/donors/default'
+        if own.is_dir():
+            return own
+    return root / 'default'
+
+
 def load(root=None):
     """Bundled (default) and the administrator's own (custom) donors.
 
@@ -71,16 +83,17 @@ def load(root=None):
     that exists but is incomplete is an error (a damaged install)."""
     root = Path(root or ROOT / 'donors')
     result = {'engines': [], 'drivetrains': [], 'counts': {'default': 0, 'custom': 0}}
-    bundled = (root / 'default').is_dir()
+    default = default_folder(root)
+    bundled = default.is_dir()
     result['edition'] = 'play' if bundled else 'custom'
     for role, key in [('engines', 'engines'), ('drivetrains', 'donors')]:
         seen = {}
-        manifest = root / 'default' / (role + '.json')
+        manifest = default / (role + '.json')
         if bundled and not manifest.is_file():
             raise ValueError(f'Missing bundled donor manifest: {manifest}')
         selected = json.loads(manifest.read_text()) if bundled else {key: []}
         for r in selected[key]:
-            path = root / 'default' / role / Path(r['archive']).name
+            path = default / role / Path(r['archive']).name
             if not path.is_file() or sha(path.read_bytes()) != r['archiveSha256']:
                 raise ValueError(f'Missing or changed bundled donor: {path.name}')
             row = {**r, 'archive': str(path.resolve()), 'origin': 'default'}

@@ -43,6 +43,33 @@ def write_result(path, result, started):
     os.replace(temp, path)
 
 
+def update_when_free(update, wait):
+    """Run the update; while another generator is working, wait for it. A server
+    restarted during its first build then still delivers those parts: the build
+    it waited for changed the ZIP after this server had read it."""
+    from generation_lock import GenerationRunning
+    deadline, waited = time.monotonic() + wait, False
+    while True:
+        try:
+            result = update()
+        except GenerationRunning:
+            if time.monotonic() >= deadline:
+                raise
+            waited = True
+            time.sleep(1)
+            continue
+        return {**result, 'status': 'updated'} if waited and result['status'] == 'up-to-date' else result
+
+
+def server_root(executable):
+    """The server folder a compiled generator belongs to: the full download puts
+    it in bjrme-generator/, a plugin install in the plugin's own folder."""
+    for folder in executable.parents:
+        if (folder / 'Resources/Client').is_dir():
+            return folder
+    return executable.parent.parent
+
+
 def optional_start(root):
     """Launcher start: install staged optional mods, then remind about missing ones (never fatal)."""
     try:
@@ -77,7 +104,7 @@ def optional_request(root, key, request_id):
 
 
 def main(argv=None):
-    installed = Path(sys.executable).resolve().parent.parent if getattr(sys, 'frozen', False) else HERE.parent
+    installed = server_root(Path(sys.executable).resolve()) if getattr(sys, 'frozen', False) else HERE.parent
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--beammp', type=Path, default=installed, help='BeamMP server directory')
     ap.add_argument('--donors', type=Path, help='default/custom donor root (default: server/BJRME-donors)')
@@ -125,7 +152,9 @@ def main(argv=None):
             optional_start(args.beammp)
         from incremental_generation import update
         started = time.time()
-        result = update(args.beammp, args.verbose, donors, args.check, server_session=owns_session)
+        # started by the plugin in the background: it waits up to 10 minutes for the result
+        result = update_when_free(lambda: update(args.beammp, args.verbose, donors, args.check, server_session=owns_session),
+                                  540 if args.result else 0)
         print(json.dumps(result), flush=True)
         write_result(args.result, result, started)
         if args.server:

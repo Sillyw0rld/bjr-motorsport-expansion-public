@@ -6,6 +6,19 @@ Versions: v2.<minor>.<patch>.<build> (build = number of commits).
 
 Each public release in a few lines. The details for every version follow below.
 
+### v2.42 beta: `bj plugin install bjrme` now builds upgrade parts too (2026-12-29)
+
+- **Installing from the server console gives you everything.** `bj plugin install bjrme` now
+  includes the parts builder and the swap engines, and your server builds the upgrade parts for your
+  Automation cars after the restart. Before, it installed BJR:ME without them.
+- **Modded cars with dots or brackets in a configuration's name get a rating**, like
+  "2.0 Sport (M)" or "Cup Car (10)". Before, those cars had no class or PI for other players and
+  couldn't get ready for a race.
+- **One car without visible wheels no longer stops the upgrade parts of every car** on the server.
+- **Server owners:** your server rebuilds its upgrade parts once after updating. Server data is kept.
+
+Details: [2.42.0](#2420-beta--2026-12-29)
+
 ### v2.41 beta: class badges in the car picker, more upgrades for BeamNG cars, a bigger radar that warns earlier (2026-12-22)
 
 - **Class badges in the vehicle selector.** Each car's tile shows the class and PI range of its own
@@ -114,6 +127,32 @@ The previous public release: rubbered racing line, marbles, track temperature, t
 workshop and Forza-style classes.
 
 ## Version by version
+
+## 2.42.0 (beta) — 2026-12-29
+
+### New
+
+- `bjrme-beamjoy-plugin.zip`: the download BeamJoy-Revived uses for `bj plugin install bjrme`. It
+  holds the parts builder for Windows and Linux and the bundled swap engines, all inside the plugin's
+  own folder. After the restart the server builds the upgrade parts in the background and asks for
+  `reloadmods`; a server restarted during the first build waits for it and still delivers the parts.
+- On servers installed this way, `bjrme update` says when there's a new version and how to install
+  it, and `bjrme get` gives the optional mod's page.
+
+### Fixed
+
+- **Modded cars with dots or brackets in the configuration's name get a rating.** Some car
+  mods name their configurations like "2.0 Sport (M)" or "Cup Car (10)". The server refused
+  those names, so the car had no class or PI for the other players and couldn't get ready
+  for a race. A one-make race can now be set to such a configuration too, and the server
+  lists it with its other cars.
+- **One Automation car exported without visible wheels no longer stops the upgrade parts of every
+  car.** The parts builder looked for the tyre's 3D model to resize it for wider tyres, and stopped
+  when a car had none. Such a car now gets its parts like the others.
+
+### Changed
+
+- Files the mod didn't use were removed from the download.
 
 ## 2.41.0 (beta) — 2026-12-22
 

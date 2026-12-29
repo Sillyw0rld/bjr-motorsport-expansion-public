@@ -18,6 +18,12 @@ from fleet import loose_json
 MAIN = re.compile(rb'''["']slotType["']\s*:\s*["']main["']''')
 
 
+# The same names as RatingStore.trimName: engine sizes and gearboxes are fine
+# ("2.0 Sport (M)"), a path is not.
+def trim_name(name):
+    return bool(re.fullmatch(r'(?!\.)(?!.*\.\.)[\w .()-]{1,128}(?<!\.)', name, flags=re.ASCII))
+
+
 def _json(archive, name, limit=2 * 1024 * 1024):
     if archive.getinfo(name).file_size > limit:
         raise ValueError('Oversized car metadata')
@@ -58,7 +64,7 @@ def _cars(path):
                     continue
                 eligible = []
                 for config in configs:
-                    if not re.fullmatch(r'[\w -]{1,128}', config, flags=re.ASCII):
+                    if not trim_name(config):
                         continue
                     pc = _json(archive, prefix + config + '.pc')
                     if not isinstance(pc, dict) or not isinstance(pc.get('parts', pc.get('partsTree')), dict):

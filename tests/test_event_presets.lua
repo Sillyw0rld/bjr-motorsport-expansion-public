@@ -7,6 +7,9 @@ local choice=assert(src:match('(local function choice.-)local rules ='))
 local normalization=assert(src:match('(local function bool.-)local function save'))
 local chunk=assert(loadstring(defaults..assert(src:match('local PART_GROUPS = [^\n]+'))..'\n'..choice..normalization..'\nreturn sanitize,DEFAULT_RULES'))
 setfenv(chunk,setmetatable({RatingStore=Rating},{__index=_G}));local sanitize,base=chunk()
+-- One-make races on a trim with an engine size or gearbox in its name.
+for _,name in ipairs({'','13s_M','2.0 Sport (M)'}) do assert(sanitize({specModel='covet',specConfig=name},base).specConfig==name,'one-make trim lost: '..name) end
+for _,name in ipairs({'../x','a/b','x.',42,('a'):rep(129)}) do assert(sanitize({specConfig=name},base).specConfig=='','one-make trim accepted: '..tostring(name)) end
 local disk,exists,fail,opened=nil,false,false,{}
 local api={read=function()return Copy(disk)end,exists=function()return exists end,write=function(s)if fail then return false end;disk=Copy(s);exists=true;return true end,
  sanitize=function(p)return sanitize(p,base)end,cars=function()return {{model='covet',name='Ibishu Covet',config='13s_M'}}end,
