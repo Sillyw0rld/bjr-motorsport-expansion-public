@@ -1,9 +1,8 @@
 # Circuit pits with BJR:ME
 
-This integration needs a BeamJoy-Revived development build with the public pit and
-experimental tyre APIs. Released 2.0.1 and earlier development builds keep their
-existing behaviour. Read the **Pits** capability lines in the server console:
-the pit work arrived without changing the server/client build numbers.
+Pit stops come from BeamJoy-Revived. You need version 2.1.1 or newer (2.3.0
+recommended); on 2.0.1, races run without pits as before. The **Pits** lines in the
+server console show what your version offers.
 
 Configure the lane in **BJR's race editor**: PIT IN, PIT OUT and a box for every grid
 slot, on a circuit. Configure service, required stops, tow, start fuel and phase rules

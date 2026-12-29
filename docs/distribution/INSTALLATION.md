@@ -7,8 +7,9 @@ downloads BJR:ME for them when they join.
 
 - A **BeamMP server**, version 3.9 or newer (3.9.4 or newer for Challenges
   laps), on **64-bit Windows or Linux**.
-- **BeamJoy-Revived 2.0.1 or newer**, already installed and working on that
-  server.
+- **BeamJoy-Revived**, already installed and working on that server. We recommend
+  2.3.0 or newer. The oldest that works is 2.0.1, with simpler race weekends and
+  no pit stops.
 - **BeamNG.drive 0.40 or newer** (tested on 0.41.0) for you and your players.
 
 You don't need Python, pip or Automation on the server.
@@ -147,6 +148,24 @@ once, and stop it again after BeamMP has started.
 3. Start the server with the launcher again. It only rebuilds the parts that
    changed.
 4. Players get the changed parts when they join again.
+
+## BeamNG cars and mods
+
+The workshop lists compatible factory parts. The expansion also includes parts for
+selected cars. For other supported models, the builder reads the vehicle files it
+can find and generates upgrades for compatible parts. Some cars get fewer choices.
+
+- For mods, keep the original vehicle ZIP in `Resources/Client/`.
+- To generate extra options from your own installed BeamNG cars, set the
+  `RACEPREP_NATIVE_SOURCES` environment variable for the launcher to a local
+  folder containing the vehicle ZIPs and `common.zip`. Keep the originals
+  outside the server download folder. Leave the variable set on later starts.
+- Use the check below before rebuilding. A listed car can still have parts that
+  are unsuitable for an upgrade. The car must also pass the engine check in game.
+
+The generated options can include Sport and Race engines, brakes and lighter
+body parts. Factory tyres remain available where they fit. New generated tyre
+compounds are still awaiting rating checks.
 
 ## Check for changes without starting the server
 
