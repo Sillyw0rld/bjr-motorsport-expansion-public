@@ -939,6 +939,8 @@ function RacePrepPresetAction(pid,wire)
  if features.presetRequests[pid] and now-features.presetRequests[pid]<1 then return end;features.presetRequests[pid]=now
  local saved,why
  if p.action=='open' then
+  local request=p.request
+  p.request=nil -- transport metadata, never part of a preset
   saved,why=features.presets.open(pid,p,function(selected)
    if not (bjrApi and bjrApi.call) then MP.TriggerClientEvent(pid,'RacePrepRulesStatus','BJR race API unavailable.');return end
    bjrApi.call('race.open',{raceId=tonumber(selected.raceID),name=presetLobbyLabel(selected),
@@ -949,7 +951,10 @@ function RacePrepPresetAction(pid,wire)
      MP.TriggerClientEvent(pid,'RacePrepRulesStatus','Lobby closed: preset rules could not be saved.');return
     end
     for player in pairs(MP.GetPlayers() or {}) do RacePrepGetPresets(player) end
-    MP.TriggerClientEvent(pid,'RacePrepRulesStatus','Lobby opened: '..selected.preset.name..'. Join and Ready in BJR.')
+    if type(request)=='number' then
+     MP.TriggerClientEvent(pid,'RacePrepJoinGrid',Util.JsonEncode({session=result.sessionId,request=request}))
+    end
+    MP.TriggerClientEvent(pid,'RacePrepRulesStatus','Lobby opened: '..selected.preset.name..'.')
    end)
   end)
   if saved then return end
@@ -1423,7 +1428,7 @@ local function writeJson(path, value)
     return os.rename(path .. ".tmp", path) and true or false
 end
 local onWindows=MP.GetOSName and MP.GetOSName()=='Windows'
-releaseUpdates=dofile(pluginPath..'/ReleaseUpdates.lua').new({path=pluginPath,generator=function() return partsUpdater.generator(pluginPath,FS.Exists,onWindows) end,exists=FS.Exists,read=readJson,write=writeJson,
+releaseUpdates=dofile(pluginPath..'/ReleaseUpdates.lua').new({path=pluginPath,generator=function() return partsUpdater.generator(pluginPath,FS.Exists,onWindows,readJson) end,exists=FS.Exists,read=readJson,write=writeJson,
     execute=os.execute,now=os.time,windows=onWindows,log=log})
 -- Motorsport settings: "Don't remind me" for one optional mod
 function RacePrepOptionalIgnore(playerID, data)
@@ -1679,7 +1684,7 @@ features.challenges=ChallengeCatalogue.new{
  race=function(id) return host.race(host.level,id) end,races=function() if not host.fresh() then return {} end;return host.races end,
  rules=raceRules,preset=features.presets.get,presets=function() return features.presets.view(false).items end,presetRules=features.presets.rules,
  layout=function(r) return Skill.hash('layout',Rivals.canonical({level=host.level,gates=r.gates,loopable=r.loopable,branchingEnabled=r.branchingEnabled})) end,
- band=function(c) return dofile(pluginPath..'/EventPresets.lua').band(c) end,
+ band=features.presets.band,
  classes=function() local seen,out={},{};for _,e in pairs(ratings.entries or {}) do if e.class and features.catalogue.has(e.model) then seen[e.class]=true end end;for _,c in ipairs({'E','D','C','B','A','S','R','P','X'})do if seen[c]then out[#out+1]=c end end;return out end,
  groups=function() return resultHistory.view(host.level).rivalGroups end,
 }
@@ -1691,7 +1696,8 @@ function RacePrepGetChallenges(pid,wire)
  if not budget or budget.at~=now then budget={at=now,n=0};challengeRequests[pid]=budget end
  budget.n=budget.n+1;if budget.n>8 then return end
  local ok,q=pcall(Util.JsonDecode,wire);if not ok or type(q)~='table' then return end
- local out=features.challenges.page(q,rivalsDriver(pid));out.featured,out.error=features.challenges.publicRotations();out.presets=features.presets.view(false).items
+ local out=features.challenges.page(q,rivalsDriver(pid));out.featured,out.rotationError=features.challenges.publicRotations();out.presets=features.presets.view(false).items
+ if type(q.request)=="number" then out.request=q.request end
  MP.TriggerClientEvent(pid,'RacePrepChallenges',Util.JsonEncode(out))
 end
 MP.RegisterEvent('RacePrepGetChallenges','RacePrepGetChallenges')

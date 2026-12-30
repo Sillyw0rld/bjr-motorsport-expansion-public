@@ -35,7 +35,8 @@ def canonical(value):
 def generator_hash():
     entries = [(p.relative_to(ROOT).as_posix(), digest(p.read_bytes()))
                for folder in ('tools', 'client/lua') for p in sorted((ROOT / folder).rglob('*'))
-               if p.is_file() and p.suffix in ('.py', '.json')]
+               # parts_updater.py's own result file lands in tools/ too
+               if p.is_file() and p.suffix in ('.py', '.json') and p.name != 'last-run.json']
     return digest(json.dumps(entries).encode())
 
 
@@ -219,7 +220,8 @@ def update(beammp, verbose=False, donors=None, check=False, server_session=False
             except (OSError, ValueError) as error:
                 print(f'[BJR:ME] Server car list could not be refreshed; previous catalogue retained: {error}', flush=True)
         changed, removed = plan['changed'], plan['removed']
-        print(f"[BJR:ME] {len(plan['cars'])} Automation vehicles; donors {plan['registry']['counts']}; {len(changed)} require generation", flush=True)
+        native = sum(1 for row in plan['cars'].values() if row.get('native'))
+        print(f"[BJR:ME] Automation: {len(plan['cars']) - native}, BeamNG and mods: {native}; donors {plan['registry']['counts']}; {len(changed)} require generation", flush=True)
         result = {'status': 'check' if check else 'up-to-date', 'newCars': changed, 'removedCars': removed}
         if check or not (changed or removed):
             return result
@@ -250,6 +252,10 @@ def update(beammp, verbose=False, donors=None, check=False, server_session=False
                 folder = shipped / 'vehicles' / model / 'raceprep'
                 if folder.is_dir():
                     for p in folder.glob('rp_*'):
+                        # These belong to the distributed native-parts.json,
+                        # even if a mod adds configurations for this model.
+                        if p.name in ('rp_native_body.jbeam','rp_native_brakes.jbeam','rp_native_tyres.jbeam'):
+                            continue
                         if p.suffix in ('.jbeam', '.json'):
                             p.unlink()
             for source in (generated / 'vehicles').glob('*/raceprep/rp_*'):

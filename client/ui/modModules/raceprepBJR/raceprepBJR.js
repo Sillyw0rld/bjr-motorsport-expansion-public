@@ -80,6 +80,31 @@ let ascensionShim = false;
 try { angular.module('beamjoy'); } catch (e) { ascensionShim = true; angular.module('beamjoy', []); }
 
 const mod = angular.module('raceprepBJR', ['beamjoy']);
+// Reveal the selected item inside its own list after ngRepeat has linked.
+// Do not scroll the game page, move keyboard focus or poll on every frame.
+mod.directive('rpReveal',function(){
+  return {restrict:'A',link(scope,element,attrs){
+    const nav=element[0];
+    if(nav.closest('.rp-asc'))return;
+    let frame;
+    const reveal=()=>{
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        const item=nav.querySelector('.rp-subnav .rp-active')||nav.querySelector('.rp-active');
+        if(!item)return;
+        const box=nav.getBoundingClientRect(),row=item.getBoundingClientRect();
+        if(row.top<box.top||row.bottom>box.bottom)
+          nav.scrollTop+=row.top-box.top-(nav.clientHeight-row.height)/2;
+      });
+    };
+    attrs.$observe('rpReveal',reveal);
+    window.addEventListener('resize',reveal);
+    scope.$on('$destroy',()=>{
+      window.removeEventListener('resize',reveal);
+      cancelAnimationFrame(frame);
+    });
+  }};
+});
 // BeamNG's Angular 1.5 treats range inputs as text. Keep Race Prep slider
 // models numeric before ng-change/validation and Lua serialization run.
 mod.directive('rpNumberRange',function(){
@@ -108,6 +133,11 @@ mod.directive('bjMainRaces', function ($compile, raceprepRaceRules) {
   return {restrict:'E',require:'bjMainRaces',link:function(scope,element,attrs,native){
     const child=scope.$new();
     child.rpRaceStart=native;
+    // A newly mounted native race panel requests its own status. Only a
+    // confirmed lobby can open Grid. Repeated status pushes must not reopen it.
+    child.$watch(()=>native.status?.state==='GRID'?native.status.id:null,id=>{
+      if(id!=null)child.$emit('RacePrepBJRNativeLobby',id);
+    });
     child.rpOpenRules=event=>{event.stopPropagation();raceprepRaceRules.open(native.startingId);};
     const panel=angular.element('<div class="rp-native-race-settings"><div class="p-2 mb-2" ng-if="rpRaceStart.startingId != null"><button class="btn info" ng-click="rpOpenRules($event)">Motorsport race settings</button><div class="small opacity-70">Class / PI limits, allowed parts, preparation and race rules. Save before starting.</div></div></div>');
     element.prepend(panel);
@@ -234,7 +264,7 @@ mod.component('bjRacePrep', {
     vm.tabGroups = [{label:'Race',tabs:['grid','results','challenges','sessions']},{label:'My car',tabs:['upgrades','setup']},{label:'Server',tabs:['drivers','crews','seasons','championship']}];
     vm.tabs = [...vm.tabGroups.flatMap(g=>g.tabs),'settings'];
     vm.tabNames={challenges:'Challenges',sessions:'Race weekend',settings:'Motorsport settings',mycars:'My cars',calendar:'Calendar',standings:'Standings',licences:'Licences',travel:'Travel',timetrials:'Time trials',garage:'Garage'};
-    vm.isCareerPane=()=>['mycars','calendar','standings','challenges','licences','travel','timetrials','garage'].includes(vm.tab);
+    vm.isCareerPane=()=>['mycars','calendar','standings','challenges','licences','travel','timetrials','garage'].includes(vm.tab)&&vm.state.frontend==='ascension';
     // Ascension "Your car": the header and the Career-tab panel bind the
     // selected garage car (state.myCar.selected), not necessarily the spawned
     // car. Under BJR none of this exists — the header keeps state.car.
@@ -377,6 +407,14 @@ mod.component('bjRacePrep', {
       if(!vm.rewardNotice&&noticeQueue.length){vm.rewardNotice=noticeQueue.shift();noticeAt=now;}
       if(card!==vm.rewardCard||fill!==vm.rewardFill||notice!==vm.rewardNotice)$rootScope.$applyAsync();
     },100,0,false);
+    const saveReplies=new Set(['Server default rules saved.','Rules saved for this race.',
+      'This race now uses the server default rules.','Motorsport settings saved.','Preset library saved.']);
+    const offSave=$rootScope.$on('RacePrepBJRSaveStatus',(_,text)=>{
+      if(!vm.open||vm.state.frontend==='ascension'||typeof text!=='string')return;
+      const ok=saveReplies.has(text);
+      if(!ok&&!text.startsWith('Not saved:'))return;
+      $rootScope.$evalAsync(()=>{vm.saveNotice={text,ok,until:Date.now()+6000};});
+    });
     const offReward=$rootScope.$on('RacePrepBJRReward',(_,p)=>$rootScope.$evalAsync(()=>{
       if(p.clear){rewardQueue.length=noticeQueue.length=0;vm.rewardCard=vm.rewardNotice=null;return;}
       if(!vm.rewardPopups)return;
@@ -424,9 +462,11 @@ mod.component('bjRacePrep', {
         if(tyre?.data){vm.tyreStrategy=list(tyre.data).slice(0,16).map(t=>({name:t.name,condition:Number.isFinite(t.condition)?Math.max(0,Math.min(100,t.condition*100)):null,temp:t.avg_temp,pressure:t.tyre_pressure_psi}));tyresAt=now;}
       });
     });
-    const expireStreams=$interval(()=>{if(Date.now()-radarAt>1200)vm.radar=null;if(Date.now()-tyresAt>3000)vm.tyreStrategy=[];},500);
+    const expireStreams=$interval(()=>{if(vm.saveNotice&&Date.now()>=vm.saveNotice.until)vm.saveNotice=null;if(Date.now()-radarAt>1200)vm.radar=null;if(Date.now()-tyresAt>3000)vm.tyreStrategy=[];},500);
     vm.strategyVisible=true;
-    vm.strategy=()=>(vm.open?vm.state.strategy:vm.driving.strategy)||{};
+    // Angular compares the one-way Fuel binding by identity on every digest.
+    const noStrategy = {};
+    vm.strategy=()=>(vm.open?vm.state.strategy:vm.driving.strategy)||noStrategy;
     vm.strategyLaps=()=>Number.isFinite(vm.strategy().lapsRemaining)?'~'+vm.strategy().lapsRemaining.toFixed(1)+' laps':'Learning consumption';
     vm.startRivals=()=>{
       const g=vm.rivalGroup(),t=vm.rivalSelected();if(!g||vm.rivalsBlock())return;
@@ -505,7 +545,7 @@ mod.component('bjRacePrep', {
     vm.myBest=()=>{let b;for(const l of list(vm.driving.practice?.laps))if(l.valid&&(!b||l.time<b))b=l.time;return b;};
     vm.limitsText=()=>{const l=vm.driving.signals?.limits;if(!l)return '';return l.mode==='penalty'&&Number.isFinite(l.after)?'Track limits '+l.cuts+'/'+l.after:'Track limits';};
     vm.limitsSub=()=>{const l=vm.driving.signals?.limits;if(!l)return '';if(l.mode!=='penalty')return 'lap invalid';return l.cuts>=l.after?'+'+l.seconds+' s penalty':'next cut over '+l.after+': +'+l.seconds+' s';};
-    vm.toggle = () => { vm.open = !vm.open;vm.syncNativeHUD(); vm.send('show', {value:vm.open}); };
+    vm.toggle = () => { vm.open = !vm.open;vm.syncNativeHUD();if(vm.open&&vm.tab==='challenges'&&vm.state.frontend!=='ascension')vm.challengeStatus=undefined; vm.send('show', {value:vm.open}); };
     // Drop focus after a click: BeamNG styles focused buttons, which left the
     // previous tab looking selected next to the active one.
     vm.blur = event => event?.currentTarget?.blur?.();
@@ -624,8 +664,8 @@ mod.component('bjRacePrep', {
     vm.ruleObjects = ['allowedClasses','slickCompounds','diffModes','parts','upgrades'];
     vm.scopeName=()=>vm.scope==='default'?'all races using server defaults':(vm.state.races || []).find(r=>String(r.id)===vm.scope)?.name || 'the selected race';
     vm.ruleOptions={allowedClasses:['E','D','C','B','A','S','R','P','X'],slickCompounds:['supersoft','soft','medium','hard'],diffModes:['open','lsd','locked'],parts:['drivetrain','suspension','tyres']};
-    // object rules shown per Race rules sub-section (upgrades has its own rows)
-    vm.ruleObjectsIn=section=>vm.ruleObjects.filter(g=>g!=='upgrades'&&vm.rulesSectionOf[g]===section);
+    // Only Boolean groups belong in the toggle row. Parts use stock/any.
+    vm.ruleObjectsIn=section=>vm.ruleObjects.filter(g=>g!=='parts'&&g!=='upgrades'&&vm.rulesSectionOf[g]===section);
     const ruleRank=k=>{const i=ruleOrder.indexOf(k);return i<0?ruleOrder.length:i;};
     vm.ruleKeys = section => Object.keys(vm.ruleDraft || {}).filter(k=>!vm.ruleObjects.includes(k) && !k.startsWith('rubber') && !k.startsWith('wind') && !['targetClass','piMin','piMax','seriesName','specModel','specConfig'].includes(k) && (!section || (vm.rulesSectionOf[k]||'aids')===section)).sort((a,b)=>ruleRank(a)-ruleRank(b) || a.localeCompare(b));
     vm.changeScope = () => {
@@ -646,6 +686,16 @@ mod.component('bjRacePrep', {
       vm.scope=id;vm.changeScope();vm.open=true;vm.syncNativeHUD();
       vm.send('show',{value:true});vm.openSettings('rules','eligibility');
     };
+    const requestLobby=id=>{
+      if(id!=null&&vm.state.frontend!=='ascension')vm.send('lobby',{id});
+    };
+    const offLobby=$rootScope.$on('RacePrepBJRNativeLobby',(_,id)=>requestLobby(id));
+    const offRaceFocus=$rootScope.$on('BJMainActivitiesSection',(_,section)=>{
+      if(section==='races'&&vm.state.session?.state==='GRID')requestLobby(vm.state.session.id);
+    });
+    const offGridClosed=$rootScope.$on('RacePrepBJRGridClosed',()=>$rootScope.$evalAsync(()=>{
+      if(vm.tab==='grid'&&vm.state.frontend!=='ascension'){vm.open=false;vm.syncNativeHUD();}
+    }));
     const offOpenRules=$rootScope.$on('RacePrepBJROpenRules',()=>openRaceRules());
     vm.shown=v=>v.displayValue ?? v.value;
     vm.native=(v,n)=>Number.isFinite(v.minDis)&&Number.isFinite(v.maxDis)&&v.maxDis!==v.minDis?v.min+(n-v.minDis)*(v.max-v.min)/(v.maxDis-v.minDis):n;
@@ -709,6 +759,8 @@ mod.component('bjRacePrep', {
     vm.applyTune = () => {const vars={};for(const v of list(vm.state.variables)) if(v.allowed && vm.vars[v.name]!==vm.shown(v)) vars[v.name]=vm.native(v,vm.vars[v.name]);vm.send('tune',{vars});};
     vm.resetDraft=()=>{vm.vars={};vm.diff={};vm.tuneDirty=false;vm.diffDirty=false;for(const v of list(vm.state.variables))vm.vars[v.name]=vm.shown(v);vm.loadDiff();};
     vm.discard=()=>{vm.resetDraft();vm.send('discard');};
+    // All BJR entry points share the same window, including result notices.
+    vm.isFull=()=>vm.state.frontend!=='ascension'||!!vm.full;
     vm.toggleFull=()=>{vm.full=!vm.full;if(vm.tab==='results'||vm.tab==='challenges')vm.loadHistory();};
     // Lua sends an empty table as {} (not []), which for..of cannot iterate
     const list=x=>Array.isArray(x)?x:[];
@@ -807,9 +859,26 @@ mod.component('bjRacePrep', {
     vm.loadHistory=()=>{if(vm.state.serverBridgeReady!==true){historyRequested=undefined;return;}historyRequested=vm.state.level;vm.send('history');};
     vm.raceKey=r=>String(r?.runID||r?.key||'');
     vm.latest=()=>vm.state.results && (!vm.state.results.level || vm.state.results.level===vm.state.level)?vm.state.results:vm.history.items?.[0];
-    vm.result=()=> (vm.full && vm.historySelection && list(vm.history.items).find(r=>vm.raceKey(r)===vm.historySelection)) || vm.latest();
+    vm.result=()=> (vm.isFull() && vm.historySelection && list(vm.history.items).find(r=>vm.raceKey(r)===vm.historySelection)) || vm.latest();
     vm.challengeView='all';vm.challengeData={items:[],featured:[]};vm.challengeFilter={class:'B',preset:'',type:'',page:1};vm.rivalInbox=[];vm.compareDriver='';vm.rivalChallenge=null;vm.rivalCar='';vm.rivalClass='';vm.rivalTarget=null;
-    vm.loadChallenges=()=>vm.send('challenges',vm.challengeFilter);
+    let challengeRequest=0, challengeSince=0, initialClass=true;
+    const challengeOffline=()=>{vm.challengeStatus='offline';};
+    vm.loadChallenges=()=>{
+      if(!vm.state.serverBridgeReady){challengeOffline();return;}
+      if(initialClass){
+        vm.challengeFilter.class=vm.state.car?.rating?.class||'B';
+        initialClass=false;
+      }
+      vm.challengeStatus='loading';
+      challengeSince=Date.now();
+      vm.send('challenges',{...vm.challengeFilter,request:++challengeRequest});
+    };
+    const syncChallenges=()=>{
+      if(!vm.open||vm.tab!=='challenges'||vm.state.frontend==='ascension')return;
+      if(!vm.state.serverBridgeReady){challengeOffline();return;}
+      if(!vm.challengeStatus||vm.challengeStatus==='offline')vm.loadChallenges();
+      else if(vm.challengeStatus==='loading'&&Date.now()-challengeSince>8000)vm.challengeStatus='timeout';
+    };
     vm.selectChallenge=g=>{vm.rivalChallenge=g.id;vm.rivalTarget=null;vm.rivalCar='';};
     vm.challengeScore=r=>{if(!r)return '—';const m=r.metric;if(!m)return vm.time(r.time);return m.unit==='laps'?m.value+' laps':m.unit==='m/s'?(m.value*3.6).toFixed(1)+' km/h':m.type==='consistency'?(m.value/1000).toFixed(3)+' s spread':vm.time(m.value);};
     vm.challengeGap=(g,a,b)=>{const x=a.metric?.value??a.time,y=b.metric?.value??b.time;const gap=Math.abs(x-y),unit=a.metric?.unit||'ms';return unit==='laps'?gap+' laps':unit==='m/s'?(gap*3.6).toFixed(1)+' km/h':(gap/1000).toFixed(2)+' s';};
@@ -824,7 +893,20 @@ mod.component('bjRacePrep', {
     vm.compareDrivers=()=>{if(compareSource===vm.history.rivals&&compareRows)return compareRows;compareSource=vm.history.rivals;const m=new Map();for(const g of vm.history.rivals||[])for(const r of g.rows||[])if(!r.personal)m.set(r.competitor,r.name);return compareRows=[...m].map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name));};
     vm.comparison=()=>{if(comparisonSource===vm.history.rivals&&comparisonDriver===vm.compareDriver&&comparisonRows)return comparisonRows;comparisonSource=vm.history.rivals;comparisonDriver=vm.compareDriver;const rows=[];let lead=0;for(const g of vm.history.rivals||[]){const mine=g.rows?.find(r=>r.personal),other=g.rows?.find(r=>r.competitor===vm.compareDriver);if(mine&&other){if(mine.time<other.time)lead++;rows.push({g,r:other,gap:vm.challengeGap(g,mine,other),lead:mine.time<other.time});}}rows.sort((a,b)=>{const x=a.g.rows.find(r=>r.personal),y=b.g.rows.find(r=>r.personal);return Math.abs(x.time-a.r.time)/Math.max(1,a.r.time)-Math.abs(y.time-b.r.time)/Math.max(1,b.r.time);});return comparisonRows={rows,lead,closest:rows[0]};};
     vm.rivalClasses=()=>['E','D','C','B','A','S','R','P','X'].filter(c=>(vm.history.rivals||[]).some(g=>g.class===c));
-    vm.rivalGroups=()=>{const groups=new Map((vm.history.rivals||[]).map(g=>[g.id,g]));for(const g of list(vm.challengeData.items))groups.set(g.id,g);return [...groups.values()].filter(g=>!vm.rivalClass||g.class===vm.rivalClass);};
+    // Each row asks for its board and target on every Angular digest. The
+    // two event handlers replace their lists, so index once per response.
+    let historyBoards, pageBoards, boards;
+    vm.rivalGroup=()=>{
+      if(!boards||historyBoards!==vm.history.rivals||pageBoards!==vm.challengeData.items){
+        historyBoards=vm.history.rivals;
+        pageBoards=vm.challengeData.items;
+        boards=new Map();
+        for(const g of list(historyBoards))boards.set(g.id,g);
+        for(const g of pageBoards)boards.set(g.id,g);
+      }
+      const group=boards.get(vm.rivalChallenge);
+      return !vm.rivalClass||group?.class===vm.rivalClass ? group : undefined;
+    };
     vm.challengeBlock=()=>{
       if(vm.state.serverBridgeReady!==true)return 'Waiting for the server connection.';
       if(vm.state.session)return 'Leave the current BJR race before starting a challenge.';
@@ -849,20 +931,49 @@ mod.component('bjRacePrep', {
       return g.raceName+' · '+g.class+' · '+(g.rules?.seriesName||'Rules set '+(peers.indexOf(g)+1));
     };
     vm.awardText=a=>(a.winners||[]).map(w=>w.name+(a.id==='fastest'?' · '+vm.time(w.value):a.id==='clean'?'':' · +'+w.value+' places')).join(' / ');
-    vm.driverGrade=pid=>{const d=(vm.state.control?.driverStats||[]).find(d=>String(d.playerID)===String(pid));return d?(d.safetyGrade||'—')+((d.safetyRaces||0)<5?'?':''):'—';};
-    vm.rivalGroup=()=>vm.rivalGroups().find(g=>g.id===vm.rivalChallenge);
+    let gradeSource,grades=new Map();
+    vm.driverGrade=pid=>{
+      const rows=vm.state.control?.driverStats;
+      if(rows!==gradeSource){
+        gradeSource=rows;
+        grades=new Map();
+        for(const row of list(rows)){
+          const id=String(row.playerID);
+          if(!grades.has(id))grades.set(id,(row.safetyGrade||'—')+((row.safetyRaces||0)<5?'?':''));
+        }
+      }
+      return grades.get(String(pid))||'—';
+    };
     vm.rivalCars=()=>[...new Set((vm.rivalGroup()?.rows||[]).map(r=>r.model))].sort();
+    let lastBoard, lastCar, bestRows, targetRows, lastTarget, selectedRow;
     vm.rivalRows=()=>{
-      const rows=(vm.rivalGroup()?.rows||[]).filter(r=>!vm.rivalCar||r.model===vm.rivalCar),seen=new Set();
-      // Already sorted by time: one best per driver for the chosen car filter.
-      return rows.filter(r=>{const key=r.competitor;if(seen.has(key))return false;seen.add(key);return true;});
+      const group=vm.rivalGroup();
+      if(bestRows&&group===lastBoard&&vm.rivalCar===lastCar)return bestRows;
+      lastBoard=group;
+      lastCar=vm.rivalCar;
+      const seen=new Set();
+      // Filter before deduplicating: a driver's fastest car may be hidden.
+      bestRows=list(group?.rows).filter(r=>{
+        if((lastCar&&r.model!==lastCar)||seen.has(r.competitor))return false;
+        seen.add(r.competitor);
+        return true;
+      });
+      return bestRows;
     };
     vm.moderateRival=(action,r)=>{
       const driver=r.competitor||r.driver;
       if(window.confirm((action==='remove'?'Remove this time from Rivals?':action==='block'?'Block this driver from all Rivals boards?':'Allow this driver back on Rivals boards?')+' Original history is retained.'))vm.send('rivalsModerate',{action,driver,runID:r.runID});
     };
     vm.rivalPB=()=>vm.rivalRows().find(r=>r.personal);
-    vm.rivalSelected=()=>vm.rivalRows().find(r=>r.runID===vm.rivalTarget?.runID && r.name===vm.rivalTarget?.name && r.model===vm.rivalTarget?.model);
+    vm.rivalSelected=()=>{
+      const rows=vm.rivalRows(),target=vm.rivalTarget;
+      if(rows!==targetRows||target!==lastTarget){
+        targetRows=rows;
+        lastTarget=target;
+        selectedRow=target ? rows.find(r=>r.runID===target.runID&&r.name===target.name&&r.model===target.model) : undefined;
+      }
+      return selectedRow;
+    };
     vm.rivalDelta=()=>{const p=vm.rivalPB(),t=vm.rivalSelected();return p&&t?p.time-t.time:null;};
     vm.record=()=>vm.history.records?.[String(vm.result()?.raceID??vm.result()?.raceName)];
     vm.carLabel=r=>String(r?.car||r?.model||'Car not recorded').replace(/\s*\(custom\)\s*$/i,'').replace(/_/g,' ').trim();
@@ -887,9 +998,15 @@ mod.component('bjRacePrep', {
       shopSource=vm.state.parts;shopGroup=vm.group;shopBodies=vm.state.bodyStages;shopTyres=vm.state.tyreControls;shopPackages=vm.state.enginePackages;shopTypes=[];
       if(vm.group==='engine' && list(vm.state.enginePackages).length)shopTypes.push({id:'packages',kind:'packages',title:'Engine packages',subtitle:'Complete engine combinations'});
       if(vm.group==='body' && list(vm.state.bodyStages).length)shopTypes.push({id:'body',kind:'body',title:'Weight reduction',subtitle:'Stock / Street / Sport / Race'});
-      if(vm.group==='tyres')for(const t of list(vm.state.tyreControls))for(const field of ['compound','width'])shopTypes.push({id:t.axle+':'+field,kind:field,tyre:t,title:(t.axle==='front'?'Front':'Rear')+' '+field,subtitle:field==='width'?'Tyre section width':'Tyre compound'});
+      // The generated compound/width matrix describes Automation wheels.
+      // Native rows carry their own compatible choices, per fitted axle.
+      const nativeAxles=new Set(list(vm.state.parts).filter(r=>r.nativeTyre).map(r=>r.axle));
+      const controls=list(vm.state.tyreControls).filter(t=>!nativeAxles.has(t.axle));
+      if(vm.group==='tyres')for(const t of controls)for(const field of ['compound','width'])shopTypes.push({id:t.axle+':'+field,kind:field,tyre:t,title:(t.axle==='front'?'Front':'Rear')+' '+field,subtitle:field==='width'?'Tyre section width':'Tyre compound'});
       list(vm.state.parts).forEach((row,index)=>{
-        if(vm.partCategory(row)!==vm.group || (vm.group==='tyres' && list(vm.state.tyreControls).length) || (vm.group==='body' && list(vm.state.bodyStages).length))return;
+        if(vm.partCategory(row)!==vm.group)return;
+        if(vm.group==='tyres'&&!row.nativeTyre&&controls.length)return;
+        if(vm.group==='body'&&list(vm.state.bodyStages).length&&!list(row.options).some(o=>o.genericKind==='body'))return;
         shopTypes.push({id:'part:'+vm.rowKey(row),kind:'part',row,index,title:row.title,subtitle:row.currentTitle||'Choose a part'});
       });
       return shopTypes;
@@ -1106,7 +1223,20 @@ mod.component('bjRacePrep', {
     });
     vm.autoRatings={items:[]};
     const offAutoRatings=$rootScope.$on('RacePrepBJRAutoRatings',(_,p)=>$rootScope.$evalAsync(()=>{vm.autoRatings=p;}));
-    const offChallenges=$rootScope.$on('RacePrepBJRChallenges',(_,data)=>$rootScope.$evalAsync(()=>{vm.challengeData={...(data||{}),items:Array.isArray(data&&data.items)?data.items:[]};if(!vm.rivalChallenge&&vm.challengeData.items.length)vm.rivalChallenge=vm.challengeData.items[0].id;}));
+    const offChallenges=$rootScope.$on('RacePrepBJRChallenges',(_,data)=>$rootScope.$evalAsync(()=>{
+      if(data?.request!=null&&data.request!==challengeRequest)return;
+      if(data?.class&&challengeRequest&&data.class!==vm.challengeFilter.class)return;
+      if(!data?.items&&!data?.error){initialClass=true;vm.challengeStatus=undefined;}
+      else vm.challengeStatus='ready';
+      // Empty Lua leaderboards can arrive as {} just like the history feed.
+      const items=list(data?.items).map(g=>({...g,rows:list(g.rows)}));
+      vm.challengeData={...data,items,featured:list(data?.featured)};
+      if(!items.some(g=>g.id===vm.rivalChallenge)){
+        vm.rivalChallenge=items[0]?.id??null;
+        vm.rivalTarget=null;
+        vm.rivalCar='';
+      }
+    }));
     const offPresets=$rootScope.$on('RacePrepBJRPresets',(_,data)=>{$rootScope.$evalAsync(()=>{vm.eventPresets=list(data.items);vm.presetCategories=data.categories||vm.presetCategories;vm.presetError=data.error;});});
       const offProgress=$rootScope.$on('RacePrepBJRProgress',(_,data)=>{$rootScope.$evalAsync(()=>{vm.progress=data;vm.localMessage='';});});
     const offCard=$rootScope.$on('RacePrepBJRDriverCard',(_,data)=>{$rootScope.$evalAsync(()=>{if(data.id===vm.cardID)vm.card=data;});});
@@ -1138,10 +1268,12 @@ mod.component('bjRacePrep', {
         // BJR's menu rail (Motorsport page) asked to open a section
         if(state.openRequest && state.openRequest!==lastOpen){
           lastOpen=state.openRequest;vm.open=true;vm.full=!!state.openFull;vm.tab=state.tab||vm.tab;
+          if(vm.tab==='challenges'&&state.frontend!=='ascension')vm.challengeStatus=undefined;
           // BJR's menu rail: Race rules / Track & weather open their settings section
           if(vm.tab==='rules'){vm.tab='settings';vm.settingsSection='rules';}else if(vm.tab==='track'){vm.tab='settings';vm.settingsSection='track';}
           vm.syncNativeHUD();
         }
+        syncChallenges();
         if(state.resultNotice && state.resultNotice!==lastNotice){lastNotice=state.resultNotice;vm.historySelection=null;vm.open=true;vm.tab='results';vm.syncNativeHUD();vm.send('show',{value:true});}
         if(vm.open && ['results','challenges','settings'].includes(vm.tab) && state.serverBridgeReady && historyRequested!==state.level)vm.loadHistory();
         if(state.draftReset!==lastReset){lastReset=state.draftReset;vm.resetDraft();}
@@ -1187,7 +1319,7 @@ mod.component('bjRacePrep', {
     // capture phase beats the stock parts screen's own ESC-to-close handling.
     const onEsc=e=>{if(e.key==='Escape'&&vm.open&&vm.state&&vm.state.frontend==='ascension'){e.stopImmediatePropagation();e.preventDefault();$rootScope.$evalAsync(()=>{vm.send('show',{value:false});vm.open=false;});}};
     document.addEventListener('keydown',onEsc,true);
-    vm.$onInit=()=>{vm.send('progressCache');vm.send('refresh');openRaceRules();if(typeof StreamsManager!=='undefined')StreamsManager.add(tyreStreams);vm.radarSetting();vm.ghostSetting();}; vm.$onDestroy=()=>{offStreams();$interval.cancel(expireStreams);if(typeof StreamsManager!=='undefined'){StreamsManager.remove(tyreStreams);if(radarSubscribed)StreamsManager.remove(['vehicleRadar']);}off();offRivalNotice();offReward();$interval.cancel(rewardTimer);offProgress();offPresets();offChallenges();offAutoRatings();offBuildDraft();offCard();offLeague();offHistory();offDriving();offHud();offOpenRules();document.removeEventListener('keydown',onEsc,true);document.body.classList.remove('raceprep-native-hud-replaced');};
+    vm.$onInit=()=>{vm.send('progressCache');vm.send('refresh');openRaceRules();if(typeof StreamsManager!=='undefined')StreamsManager.add(tyreStreams);vm.radarSetting();vm.ghostSetting();}; vm.$onDestroy=()=>{offStreams();$interval.cancel(expireStreams);if(typeof StreamsManager!=='undefined'){StreamsManager.remove(tyreStreams);if(radarSubscribed)StreamsManager.remove(['vehicleRadar']);}off();offRivalNotice();offSave();offReward();$interval.cancel(rewardTimer);offProgress();offPresets();offChallenges();offAutoRatings();offBuildDraft();offCard();offLeague();offHistory();offDriving();offHud();offOpenRules();offLobby();offRaceFocus();offGridClosed();document.removeEventListener('keydown',onEsc,true);document.body.classList.remove('raceprep-native-hud-replaced');};
   }
 });
 

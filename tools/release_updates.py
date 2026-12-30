@@ -20,6 +20,7 @@ PLACEHOLDER = 'OWNER/REPOSITORY'
 MANIFEST = 'bjrme-release.json'
 PLUGIN_MANIFEST = 'Resources/Server/RacePrep/plugin-release.json'  # installed with BeamJoy's `bj plugin install`
 PLUGIN_ASSET = 'bjrme-beamjoy-plugin.zip'
+HOST = 'Resources/Server/RacePrep/host.json'  # written by every kind of install
 MAX_DOWNLOAD = 512 * 1024 * 1024
 
 
@@ -57,6 +58,43 @@ def settings(root):
     return json.loads(path.read_text(encoding='utf8')) if path.exists() else {'repository': PLACEHOLDER}
 
 
+def read_version(path):
+    try:
+        value = json.loads(path.read_text(encoding='utf8')).get('version')
+        version(value)
+        return value
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+
+
+def installed(root):
+    """(version, release manifest path or None). The plugin that is really there says
+    which version runs; a release manifest left by an earlier kind of install (the
+    full download, then `bj plugin install` or a developer build) describes files
+    that have since been replaced, so it only counts when it names that version."""
+    host = read_version(root / HOST)
+    found = [(name, read_version(root / name)) for name in (MANIFEST, PLUGIN_MANIFEST)]
+    for name, value in found:
+        if value and (host is None or version(value) == version(host)):
+            return value, name
+    return host, None
+
+
+def generator_release(root, executable):
+    """The version a compiled generator came with, from the manifest installed beside it."""
+    root, executable = Path(root).resolve(), Path(executable).resolve()
+    own = executable.is_relative_to(root / 'Resources/Server/RacePrep')
+    return read_version(root / (PLUGIN_MANIFEST if own else MANIFEST))
+
+
+def outdated_generator(root, executable):
+    """Why this generator must not build parts here, or None."""
+    host, came = read_version(Path(root) / HOST), generator_release(root, executable)
+    if host and came and version(host) != version(came):
+        return f'this generator is from BJR:ME {came}, but {host} is installed'
+    return None
+
+
 def check(root):
     cfg = settings(root)
     repo = cfg.get('repository', PLACEHOLDER)
@@ -64,13 +102,15 @@ def check(root):
         return {'status': 'not-configured', 'message': 'Future release page: https://github.com/OWNER/REPOSITORY/releases; configure updates.json when published'}
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
         raise ValueError('repository must be GitHub OWNER/REPOSITORY')
-    plugin = not (root / MANIFEST).exists() and (root / PLUGIN_MANIFEST).exists()
-    manifest = json.loads((root / (PLUGIN_MANIFEST if plugin else MANIFEST)).read_text(encoding='utf8'))
-    current = manifest['version']
+    current, source = installed(root)
+    if not current:
+        raise ValueError('The installed BJR:ME version is unknown: ' + HOST + ' has no version')
+    plugin = source == PLUGIN_MANIFEST
+    manifest = json.loads((root / source).read_text(encoding='utf8')) if source else {}
     # an update keeps the installed edition: Play (bundled donors) or Custom (none)
     edition = manifest.get('edition', 'play')
     if edition not in ('play', 'custom'):
-        raise ValueError('Unknown installed edition in ' + MANIFEST)
+        raise ValueError('Unknown installed edition in ' + source)
     release = json.loads(fetch(f'https://api.github.com/repos/{repo}/releases/latest'))
     latest = release.get('tag_name', '')
     if release.get('draft') or release.get('prerelease'):
@@ -81,7 +121,11 @@ def check(root):
         if newer:
             message += (f'. To update, stop the server and unzip {PLUGIN_ASSET} from that page into the server folder; your data stays')
         return {'status': 'available' if newer else 'up-to-date', 'current': current, 'latest': latest,
-                'url': f'https://github.com/{repo}/releases', 'asset': None, 'message': message}
+                'url': f'https://github.com/{repo}/releases', 'asset': None, 'manual': True, 'message': message}
+    if not source:  # a developer build: nothing here knows which files a download may replace
+        return {'status': 'available' if newer else 'up-to-date', 'current': current, 'latest': latest,
+                'url': f'https://github.com/{repo}/releases', 'asset': None, 'manual': True,
+                'message': f'Installed {current} (not from a release download); latest {latest}: https://github.com/{repo}/releases'}
     platform = 'windows' if sys.platform == 'win32' else 'linux'
     assets = [a for a in release.get('assets', []) if a.get('name', '').lower() == f'bjrme-{edition}-{platform}-x64.zip']
     return {'status': 'available' if newer else 'up-to-date', 'current': current, 'latest': latest,
@@ -148,7 +192,7 @@ def unpack(data, destination, expected_version):
 
 
 def stage(root, result):
-    if result['status'] != 'available':
+    if result['status'] != 'available' or result.get('manual'):
         return result
     asset = result.get('asset')
     if not asset:
@@ -179,6 +223,10 @@ def apply(root):
     if (root / 'Resources/Server/RacePrep/updater/server-session.lock').exists() or generation_busy(root / 'Resources/Server/RacePrep/updater'):
         raise RuntimeError('Server/generator lock exists; stop the previous instance before applying updates')
     ready = json.loads((work / 'ready.json').read_text(encoding='utf8'))
+    current = read_version(root / HOST)
+    if current and version(current) > version(ready['version']):
+        os.replace(work / 'ready.json', work / 'skipped.json')
+        return {'status': 'skipped', 'message': f"Update {ready['version']} not installed: this server already has the newer {current}."}
     payload = work / 'payload'
     manifest = json.loads((payload / MANIFEST).read_text(encoding='utf8'))
     if version(manifest['version']) != version(ready['version']):

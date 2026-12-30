@@ -49,6 +49,41 @@ def quiet_update(*args, **kwargs):
         return G.update(*args, **kwargs)
 
 
+class SharedParts(unittest.TestCase):
+    def test_generation_reports_both_vehicle_types(self):
+        plan = dict(cars={'export': {}, 'coupe': {'native': True}, 'mod': {'native': True}},
+                    registry={'counts': {}}, changed=['mod'], removed=[])
+        with tempfile.TemporaryDirectory() as base, patch.object(G,'inspect',return_value=plan):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                G.update(Path(base), donors=Path(base), check=True)
+            self.assertIn('Automation: 1, BeamNG and mods: 2', out.getvalue())
+
+    def test_common_read_once_per_batch_not_across_runs(self):
+        import native_parts_io as parts
+        with tempfile.TemporaryDirectory() as work:
+            root=Path(work)
+            output=root/'out'
+            path=output/G.CATALOGUES[0]
+            path.parent.mkdir(parents=True)
+            for model in ('first','second'):
+                with zipfile.ZipFile(root/(model+'.zip'),'w') as z:
+                    z.writestr(f'vehicles/{model}/config.pc','{"parts":{}}')
+                    z.writestr(f'vehicles/{model}/base.jbeam',json.dumps({
+                        'root':{'slots':[['type'],['test_brake']]}}))
+            for torque in (1000,1200):
+                path.write_text('{"parts":{}}')
+                with zipfile.ZipFile(root/'common.zip','w') as z:
+                    z.writestr('vehicles/common/brake.jbeam',json.dumps({'brake':{
+                        'slotType':'test_brake','pressureWheels':[['name'],{'brakeTorque':torque}]}}))
+                with patch.object(parts,'loads',wraps=parts.loads) as loads:
+                    parts.run(root,output,emit=None)
+                    self.assertEqual(sum(b'brakeTorque' in c.args[0] for c in loads.call_args_list),1)
+                for model in ('first','second'):
+                    data=json.loads((output/'vehicles'/model/'raceprep/rp_generic_parts.jbeam').read_text())
+                    self.assertEqual([115*torque//100,130*torque//100],
+                                     sorted(v['pressureWheels'][1]['brakeTorque'] for v in data.values()))
+
+
 class Distribution(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -71,6 +106,30 @@ class Distribution(unittest.TestCase):
 
     def update(self, **kwargs):
         return quiet_update(self.server, donors=self.donors, **kwargs)
+
+    def test_native_generated_parts_do_not_replace_shipped_parts(self):
+        folder='vehicles/test_car/raceprep/'
+        bundled={folder+'rp_native_'+k+'.jbeam':json.dumps({'bundled_'+k:{'slotType':k}}).encode()
+                 for k in ('brakes','body','tyres')}
+        with zipfile.ZipFile(self.archive,'a') as z:
+            for name, data in bundled.items():
+                z.writestr(name,data)
+        mod=self.archive.parent/'test_car.zip'
+        with zipfile.ZipFile(mod,'w') as z:
+            z.writestr('vehicles/test_car/example.pc', '{"parts":{"test_engine":"test_1"}}')
+            z.writestr('vehicles/test_car/engine.jbeam', json.dumps({'test_1':{
+                'slotType':'test_engine','powertrain':[['type','name'],['combustionEngine','mainEngine']],
+                'mainEngine':{'maxTorqueRating':200,'torque':[['rpm','torque'],[900,90],[4500,150]]}}}))
+        for installed in (True, False):
+            if not installed:
+                mod.unlink()
+            self.assertEqual(self.update()['status'],'updated')
+            with zipfile.ZipFile(self.archive) as z:
+                self.assertEqual({name:z.read(name) for name in bundled},bundled)
+                self.assertEqual(folder+'rp_generic_parts.jbeam' in z.namelist(),installed)
+                entries=json.loads(z.read(G.CATALOGUES[0]))['parts']
+                engines=[e for e in entries.values() if e.get('model')=='test_car' and e['kind']=='engine']
+                self.assertEqual(sorted(e['stage'] for e in engines),['race','sport'] if installed else [])
 
     def test_first_run_no_change_and_determinism(self):
         self.assertEqual(self.first['status'], 'updated')
@@ -102,6 +161,18 @@ class Distribution(unittest.TestCase):
         seeded = G.seed(self.server, self.donors)
         self.assertEqual(seeded['withoutParts'], ['hawk_el_chapo_custom'])
         self.assertIn('hawk_el_chapo_custom', self.update()['newCars'])
+
+    def test_own_result_file_is_not_a_generator_change(self):
+        # it lands beside the scripts on a source install; counting it rebuilt every car at each start
+        with tempfile.TemporaryDirectory() as t, patch.object(G, 'ROOT', Path(t)):
+            tools = Path(t) / 'tools'
+            tools.mkdir()
+            (tools / 'a.py').write_text('1')
+            before = G.generator_hash()
+            (tools / 'last-run.json').write_text('{"finishedAt": 1}')
+            self.assertEqual(G.generator_hash(), before)
+            (tools / 'a.py').write_text('2')
+            self.assertNotEqual(G.generator_hash(), before)
 
     def test_custom_edition_without_bundled_donors(self):
         # Custom edition: no BJRME-donors/default; engine donors are the

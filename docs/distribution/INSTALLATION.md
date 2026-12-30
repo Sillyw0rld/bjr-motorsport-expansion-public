@@ -111,6 +111,17 @@ parts builder. Stop the server and unzip `bjrme-beamjoy-plugin.zip` from the
 [download page](https://github.com/Sillyw0rld/bjr-motorsport-expansion-public/releases/latest)
 into the server folder. Your drivers, ratings and settings stay.
 
+**If you used the zip download before,** your server folder still has the old
+launcher and parts builder. Start the server directly from now on, not with
+`start-bjrme-server`. You can delete these leftovers while the server is
+stopped:
+
+- the `bjrme-generator` folder
+- `bjrme-release.json`
+- `start-bjrme-server.sh` or `start-bjrme-server.cmd`
+
+Keep the `BJRME-donors` folder if you added your own engines to it.
+
 **To switch to the launcher later,** stop the server, unzip the **Play** download
 for your system into the server folder and start with the launcher, as in steps 3
 to 5 of [Install](#install). Your data stays then too.

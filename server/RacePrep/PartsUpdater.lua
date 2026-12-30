@@ -12,13 +12,31 @@ local U = {}
 
 --- the compiled parts generator: beside the server program (the full download),
 --- else inside this plugin's own folder, which is all BeamJoy's
---- `bj plugin install` unpacks. Second result: true for the plugin's own copy
-function U.generator(path, exists, windows)
+--- `bj plugin install` unpacks. Second result: true for the plugin's own copy.
+--- One left behind by another version is never used (2026-12-29: a 2.39.2
+--- download's generator rebuilt a 2.50.0 server's parts): the version it came
+--- with must be the installed one. Third result: that other version, when
+--- nothing usable is left.
+function U.generator(path, exists, windows, read)
+    local function version(file)
+        local d = read and read(file)
+        return type(d) == 'table' and type(d.version) == 'string' and d.version:gsub('^v', '') or nil
+    end
+    local installed, old = version(path .. '/host.json'), nil
+    local function usable(file)
+        local came = version(file)
+        if not installed or not came or came == installed then return true end
+        old = came
+        return false
+    end
     local name = windows and 'bjrme-generator.exe' or 'bjrme-generator'
     local full = './bjrme-generator/' .. name
-    if exists(full) then return full, false end
+    if exists(full) and usable('bjrme-release.json') then return full, false end
     local own = path .. '/generator/' .. (windows and 'windows/' or 'linux/') .. name
-    if exists(own) then return own:match('^[/.]') and own or own:match('^%a:') and own or './' .. own, true end
+    if exists(own) and usable(path .. '/plugin-release.json') then
+        return own:match('^[/.]') and own or own:match('^%a:') and own or './' .. own, true
+    end
+    return nil, nil, old
 end
 
 function U.start(o)
@@ -28,11 +46,19 @@ function U.start(o)
     -- without it (hosted panels), the bundled compiled generator runs here in
     -- the background instead, like the developer path below (2026-10-22).
     if o.exists(o.path .. '/updater/preflight-required.json') then
+        local exe, own, old = U.generator(o.path, o.exists, windows, o.read)
         if o.exists(o.path .. '/updater/server-session.lock') then
+            if own or old then
+                o.logWarn('Upgrade parts: start-bjrme-server belongs to an older BJR:ME install; start the BeamMP server directly instead')
+                return false
+            end
             o.log('Upgrade parts: built by start-bjrme-server before the server started')
             return false
         end
-        local exe, own = U.generator(o.path, o.exists, windows)
+        if old and not exe then
+            o.logWarn('Upgrade parts: bjrme-generator is from BJR:ME ' .. old .. ', not the installed version, so it was not used. Install the full download of the installed version to build parts for new cars')
+            return false
+        end
         if not exe then
             o.logWarn('Upgrade parts: bjrme-generator is missing; start the server with start-bjrme-server to build parts for new cars')
             return false

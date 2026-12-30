@@ -48,3 +48,16 @@ exists=true;fail=false;local migrated=P.new(api);assert(not migrated.broken()and
 assert(migrated.action({action='remove',id='build-A'},true));assert(not P.new(api).get('build-A'),'removed built-in is not re-added on each restart')
 disk.builtinVersion='corrupt';assert(P.new(api).broken(),'invalid migration metadata fails closed')
 print('PASS: real rules normalization, all class bands, spec server cars, four-pick cap, CRUD/permissions, unoffered and tampered player starts, eligibility, immutable session snapshots/restart, result preset and corrupt-file safety')
+
+-- Challenge generation must use the loaded module. Verify the whole PI range,
+-- including unknown classes, without relying on hard-coded boundaries.
+do
+ local instance=P.new{read=function()end,exists=function()return false end,sanitize=sanitize}
+ assert(instance.band and src:find('band=features.presets.band',1,true),'challenge requests reload the preset module')
+ for pi=100,999 do
+  local class=Rating.classOf(pi)
+  local lo,hi=instance.band(class)
+  assert(lo<=pi and pi<=hi and (lo==100 or Rating.classOf(lo-1)~=class) and (hi==999 or Rating.classOf(hi+1)~=class))
+ end
+ assert(instance.band('invalid')==nil)
+end

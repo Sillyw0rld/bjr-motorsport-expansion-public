@@ -39,6 +39,8 @@ local GROUPS = {
 local sbrAero={sbr_lip_f=true,sbr_lip_fl=true,sbr_lip_fr=true,sbr_diffuser_r=true,sbr_exhausttip=true}
 local function groupOf(slotID, native)
     local s = string.lower(tostring(slotID or ""))
+    -- A flywheel turns with the engine. Match it before the general wheel rule.
+    if native and s:find("flywheel",1,true) then return "engine" end
     -- Some native cars put the factory limiter under the driving
     -- electronics, outside an ECU slot. Use the same rule for both.
     if native and s:match('_speedlimit$') then return 'engine' end

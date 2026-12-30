@@ -68,6 +68,70 @@ class Updates(unittest.TestCase):
             self.assertEqual(U.check(self.root)['asset']['name'], names[1])
         self.assertGreater(U.version('2.12.0.10'), U.version('2.12.0.9'))
 
+    def host(self, version):
+        (self.root / U.HOST).write_text(json.dumps({'host': 'beamjoy-revived', 'version': version}))
+
+    def released(self, version):
+        platform = 'windows' if sys.platform == 'win32' else 'linux'
+        return json.dumps({'tag_name': version, 'assets': [{'name': f'bjrme-play-{platform}-x64.zip'}]}).encode()
+
+    def test_left_over_manifest_never_names_the_version(self):
+        # 2026-12-29: a 2.50.0 server with a 2.39.2 download's manifest reported 2.39.2
+        self.host('2.50.0.1876')
+        with patch.object(U, 'fetch', return_value=self.released('v2.42.0.18')):
+            result = U.check(self.root)
+            self.assertEqual((result['status'], result['current']), ('up-to-date', '2.50.0.1876'))
+            self.assertNotIn('2.12.0.1', result['message'])
+        with patch.object(U, 'fetch', return_value=self.released('v2.51.0.3')) as fetch:
+            staged = U.run(self.root, 'stage')
+            self.assertEqual(staged['status'], 'available')
+            self.assertIn('not from a release download', staged['message'])
+            self.assertEqual(fetch.call_count, 1, 'a developer build downloads nothing')
+        self.assertFalse((self.root / '.raceprep-update/ready.json').exists())
+
+    def test_plugin_installed_over_a_full_download(self):
+        self.host('2.50.0.20')
+        (self.root / U.PLUGIN_MANIFEST).write_text(json.dumps({'version': '2.50.0.20', 'edition': 'play'}))
+        with patch.object(U, 'fetch', return_value=self.released('v2.51.0.3')):
+            result = U.check(self.root)
+        self.assertEqual((result['status'], result['current'], result['asset']), ('available', '2.50.0.20', None))
+        self.assertIn(U.PLUGIN_ASSET, result['message'])
+        own = self.root / 'Resources/Server/RacePrep/generator/linux/bjrme-generator'
+        self.assertIsNone(U.outdated_generator(self.root, own))
+        self.assertIn('2.12.0.1', U.outdated_generator(self.root, self.root / 'bjrme-generator/bjrme-generator'))
+
+    def test_left_over_launcher_starts_the_server_without_building(self):
+        import generator, incremental_generation
+        self.host('2.50.0.1876')
+        exe = self.root / 'bjrme-generator/bjrme-generator'
+        exe.parent.mkdir();exe.write_bytes(b'')
+        result = self.root / 'result.json'
+        with patch.object(sys, 'frozen', True, create=True), patch.object(sys, 'executable', str(exe)), \
+                patch.object(incremental_generation, 'update', side_effect=AssertionError('must not build')), \
+                patch.object(generator, 'optional_start'), patch.object(generator, 'server_environment', return_value={}), \
+                patch.object(generator.subprocess, 'call', return_value=0) as call:
+            self.assertEqual(generator.main(['--beammp', str(self.root), '--server', 'BeamMP-Server']), 0)
+            self.assertEqual(call.call_count, 1)
+            self.assertEqual(generator.main(['--beammp', str(self.root), '--result', str(result)]), 1)
+        self.assertIn('2.12.0.1', json.loads(result.read_text())['error'])
+
+    def test_full_download_still_stages(self):
+        self.host('2.12.0.1')
+        with patch.object(U, 'fetch', return_value=self.released('v2.12.0.999')):
+            result = U.check(self.root)
+        self.assertEqual(result['status'], 'available')
+        self.assertTrue(result['asset'])
+        self.assertIsNone(U.outdated_generator(self.root, self.root / 'bjrme-generator/bjrme-generator'))
+
+    def test_staged_update_never_replaces_a_newer_install(self):
+        old = self.root / 'Resources/Client/BJR_RacePrep.zip';old.parent.mkdir(parents=True);old.write_bytes(b'newer')
+        self.stage()
+        self.host('2.50.0.1876')
+        result = U.run(self.root, 'apply')
+        self.assertEqual(result['status'], 'skipped', result)
+        self.assertEqual(old.read_bytes(), b'newer')
+        self.assertFalse((self.root / '.raceprep-update/ready.json').exists(), 'the next start is not held up')
+
     def test_stage_apply_backup_and_preserve_local_data(self):
         keep = ['BJRME-donors/custom/engines/mine.zip', 'Resources/Server/RacePrep/rules.json',
                 'Resources/Server/RacePrep/ratings.json', 'Resources/Client/my-car.zip',

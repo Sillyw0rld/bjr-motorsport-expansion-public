@@ -21,3 +21,19 @@ assert(env.manager.start(1,{challenge='empty',practice=true,vehicle='1-0'}))
 api.read=function()return {schema=99}end;assert(#B.new(api).rotations()==0)
 api.read=function()end;api.exists=function()return false end;api.write=function()return false end;assert(#B.new(api).rotations()==0)
 print('PASS: seven virtual empty boards, legacy identity, start before first result, frozen distinct rotations, UTC resets, once-only XP and damaged/write-failed publication safety')
+
+-- Exercise the actual server reply, including an unavailable preset.
+do
+ local file=assert(io.open('server/RacePrep/RacePrep.lua'));local source=file:read('*a');file:close()
+ local body=assert(source:match('function RacePrepGetChallenges%(pid,wire%)(.-)\nend'))
+ local run=assert(loadstring('return function(pid,wire)'..body..'\nend'))
+ local reply
+ setfenv(run,setmetatable({challengeRequests={},rivalsDriver=function()return 'me'end,
+  MP={GetPlayerName=function()return 'Test'end,TriggerClientEvent=function(_,_,v)reply=v end},
+  Util={JsonDecode=function()return {preset='gone',request=12}end,JsonEncode=function(v)return v end},
+  features={challenges={page=function()return {items={},error='This preset is unavailable.'}end,
+   publicRotations=function()return {},'Weekly unavailable'end},presets={view=function()return {}end}}},{__index=_G}))
+ run()(1,'{}')
+ assert(reply.error=='This preset is unavailable.' and reply.rotationError=='Weekly unavailable','keep both errors')
+ assert(reply.request==12,"echo the filter request")
+end

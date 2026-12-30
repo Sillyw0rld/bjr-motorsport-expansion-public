@@ -191,3 +191,21 @@ BJ.events.RaceFinished({sessionId='polled',phaseIndex=1,results={{id=9,racerKey=
 assert(not got.rows[1].lapList[1].invalid and got.rows[1].lapList[2].pit,'full session sync also reaches result')
 os.execute('rm -rf '..tmp)
 print('PASS: BJR API bridge: one event result, phase payload, racer-key grid, BJR penalties, menu rail and helper loading')
+
+-- The rail is a short way into the same window. Only staff get the tools.
+do
+ local function buttons(staff)
+  local ids={}
+  for _,block in ipairs(A.pageBlocks({},staff)) do
+   for _,item in ipairs(block.items or {}) do
+    assert(A.ACTIONS[item.id],item.id)
+    ids[#ids+1]=item.id
+   end
+  end
+  return table.concat(ids,',')
+ end
+ local common='grid,rules,sessions,results,challenges,setup,upgrades'
+ assert(buttons(false)==common,'Grid first, then racing and car shortcuts')
+ assert(buttons(true)==common..',track,settings')
+ BJ.action('motorsport','grid',{},{id=6});assert(opened.pid==6 and opened.section=='grid')
+end

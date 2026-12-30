@@ -120,6 +120,12 @@ def build(model, source, original, kind, stage):
     name = 'rp_generic_' + token + '_' + kind + '_' + stage
     title = stage.title() + ' ' + kind + ' — ' + source
     info = dict(p.get('information') or {})
+    if kind == 'engine':
+        stock_title = info.get('name')
+        stock_title = stock_title.strip() if isinstance(stock_title, str) else ''
+        if stock_title == source:
+            stock_title = ''
+        title = stock_title + ' - ' + stage.title() if stock_title else stage.title() + ' engine'
     info['name'], info['value'] = title, {'body': 1200, 'engine': 900, 'aero': 600, 'brake': 350}[kind] * (2 if stage == 'race' else 1)
     p['information'] = info
     info = {'native': True, 'generic': True, 'model': model,
@@ -127,6 +133,8 @@ def build(model, source, original, kind, stage):
         'stage': stage, 'factor': factor, 'fields': fields,
         'piPolicy': 'compiled-part-only', 'value': info['value']}
     if kind == 'engine':
+        if stock_title:
+            info['stockTitle'] = stock_title
         info.update(torqueLimit=e['maxTorqueRating'],engineName=engines[0])
     return name,p,info
 

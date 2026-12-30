@@ -5,6 +5,7 @@ jsonReadFile=function(path) return path:find('upgrade%-parts') and {parts={},sto
 readFile=function() return '{}' end
 jsonDecode=function() return {models={}} end
 local defs={
+ {'etki_flywheel','stock_flywheel','Flywheel',true},
  {'car_engine','engine_stock','Engine',true},
  {'car_transmission','gear_stock','Transmission',true},
  {'car_differential_R','diff_open','Rear differential',true},
@@ -17,7 +18,7 @@ local defs={
  {'car_abs','','ABS controller',false},
  {'car_swing_arm_R','arm_stock','Rear suspension arm',true},
 }
-local choices={car_engine={'engine_stock','engine_v8'},car_transmission={'gear_stock','gear_race'},
+local choices={etki_flywheel={'stock_flywheel','sport_flywheel'},car_engine={'engine_stock','engine_v8'},car_transmission={'gear_stock','gear_race'},
  car_differential_R={'diff_open','diff_lsd'},car_spring_F={'spring_stock','spring_race'},
  car_brake_F={'brake_stock','brake_race'},car_wheel_F={'wheel_stock','wheel_wide'},
  tire_F_16x7={'tire_stock','tire_race'},car_wing_R={'wing_sport','wing_race'},
@@ -40,6 +41,8 @@ local bySlot={} for _,row in ipairs(rows) do bySlot[row.slot]=row end
 for _,slot in ipairs({'car_engine','car_transmission','car_differential_R','car_spring_F','car_brake_F','car_wheel_F','tire_F_16x7','car_wing_R'}) do
  assert(bySlot[slot] and #bySlot[slot].options>=2,'Missing factory choices: '..slot)
 end
+assert(bySlot.etki_flywheel.group=='engine','Flywheel belongs under Engine')
+assert(bySlot.car_wheel_F.group=='tyres' and bySlot.tire_F_16x7.group=='tyres')
 local limiter=bySlot.vivace_speedlimit
 assert(limiter and limiter.group=='engine','Missing native factory speed limiter in Engine')
 assert(#limiter.options==2 and limiter.current=='vivace_speedlimit_250')
@@ -58,6 +61,11 @@ local allowed,reason=U.allowed('drivetrain',{parts={drivetrain='stock'}},false,t
 assert(not allowed and reason:find('Factory parts only'),'Rules still prevent non-factory configurations')
 local rules=require('ge/extensions/raceprep/partsRules')
 extensions.core_vehicle_manager=core_vehicle_manager
+d.config.partsTree=applied
+assert(rules.groupOf('MOD_FLYWHEEL_V8',true)=='engine')
+d.config.partsTree=U.changedTree(applied,{'etki_flywheel'},'sport_flywheel')
+assert(rules.violation(1,{parts={engine='stock'}}),'Changed flywheel must obey engine rules')
+assert(not rules.violation(1,{parts={tyres='stock'}}),'Tyre rules must ignore flywheels')
 d.config.partsTree=applied
 d.config.partsTree.children.car_wing_R.chosenPartName='wing_race'
 assert(rules.violation(1,{aero=false}),'Native factory wing changes obey stock-aero race rules')

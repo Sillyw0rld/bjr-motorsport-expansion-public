@@ -1,3 +1,46 @@
+# v2.50.0 beta: a full-size menu, easier race setup, clearer upgrade names
+
+## What's new
+
+- **Open Grid in BeamJoy's side panel.** It's the first button, followed by the race shortcuts. The
+  grid also opens when you enter a race lobby and gives you the controls back at the countdown.
+- **Starting a race from a preset puts you in it.** You join as soon as the server has saved the
+  race's rules. You still press Ready yourself.
+- **Upgrades carry the engine's real name**, such as "2.4L I6 Engine · Sport".
+- **The workshop shows the tyre sizes and body stages that fit** BeamNG's own cars and car mods.
+
+## What's changed
+
+- **The Motorsport menu always opens at full size**, and the tab and section you're in stand out more.
+- **Challenges load when you open them** and appear sooner on servers with many tracks and times.
+- The workshop and the grid do less work while they're open.
+
+## What's fixed
+
+- **Sport and Race limits now count for the engine and brake upgrades your server builds.** A race
+  limited to Sport parts refuses a Race stage. A flywheel counts as an engine part.
+- **Rebuilding upgrade parts keeps the brake, body and tyre parts a car mod came with.**
+- **The menu says "saved" only after the server confirms it.** Presets and driver progress load again
+  after you reconnect.
+- **The Challenges page scrolls down to the leaderboard again.**
+- **The update message shows the version you really have**, and an old parts builder left in the
+  server folder no longer rebuilds your cars.
+
+## For server owners
+
+- **Update with the launcher:** type `bjrme update` in the server console and restart with the start
+  script, or stop the server and unzip the new download over your server folder.
+- **If you installed with `bj plugin install bjrme`:** stop the server and unzip
+  `bjrme-beamjoy-plugin.zip` over your server folder. Don't run the install command again: that
+  starts BJR:ME fresh, without your drivers, ratings, seasons and rules.
+- Your server rebuilds its upgrade parts once (a couple of minutes), and players download those cars
+  again the first time they join. Server data (ratings, drivers, crews, seasons, rules) is kept.
+- **Check your races with part limits.** Upgrades that slipped past a Sport or Race limit before are
+  refused now.
+- Tested on BeamNG.drive 0.41.0 with BeamJoy-Revived 2.3.0.
+
+---
+
 # v2.42.0 beta: `bj plugin install bjrme` now builds upgrade parts too
 
 ## What's new

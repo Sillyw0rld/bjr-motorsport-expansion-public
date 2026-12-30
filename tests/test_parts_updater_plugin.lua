@@ -74,4 +74,20 @@ o=make(nil,'Windows');o.exists=own('linux/bjrme-generator')
 assert(U.start(o)==false and #o.cmds==0,'never the other system\'s generator')
 assert(select(2,U.generator('x',function() return true end,false))==false,'the full download\'s generator comes first')
 assert(U.generator('/srv/RacePrep',function(p) return p:find('^/srv')~=nil end,false)=='/srv/RacePrep/generator/linux/bjrme-generator','absolute paths stay absolute')
+-- a generator left behind by another version never builds parts (2026-12-29: a
+-- 2.39.2 download's generator rebuilt every car on a 2.50.0 server)
+local H,ROOTM,OWNM='Resources/Server/RacePrep/host.json','bjrme-release.json','Resources/Server/RacePrep/plugin-release.json'
+o=make();o.exists=public(false,true);o.files[H]={version='2.50.0.1876'};o.files[ROOTM]={version='2.39.2.14'}
+o.exists=function(p) return public(false,true)(p) and not p:find('/generator/',1,true) end
+assert(U.start(o)==false and #o.cmds==0 and o.warns[1]:find('2.39.2.14',1,true) and o.warns[1]:find('not used'),'an old generator is refused and named')
+o.files[ROOTM]={version='v2.50.0.1876'}
+assert(U.start(o) and #o.cmds==1,'the same version runs')
+-- `bj plugin install` over an old full download: the plugin's own copy runs
+o=make();o.exists=public(false,true);o.files[H]={version='2.50.0.20'};o.files[ROOTM]={version='2.39.2.14'};o.files[OWNM]={version='2.50.0.20'}
+assert(U.start(o) and o.cmds[1]:find('/generator/linux/',1,true),o.cmds[1])
+o.files[OWNM]={version='2.42.0.18'};o.cmds={}
+assert(U.start(o)==false and #o.cmds==0,'both left over: neither runs')
+-- the old download's launcher started the server: say so
+o=make();o.exists=public(true,true);o.files[H]={version='2.50.0.20'};o.files[ROOTM]={version='2.39.2.14'};o.files[OWNM]={version='2.50.0.20'}
+assert(U.start(o)==false and #o.cmds==0 and o.warns[1]:find('directly'),'old launcher named')
 print('PASS: parts updater runs in the background at startup (Python on developer installs, the compiled generator on public installs started without the launcher); reloadmods via tmux, else the admin is told; failures keep the server running')

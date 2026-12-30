@@ -6,6 +6,25 @@ Versions: v2.<minor>.<patch>.<build> (build = number of commits).
 
 Each public release in a few lines. The details for every version follow below.
 
+### v2.50 beta: a full-size menu, easier race setup, clearer upgrade names (2026-12-30)
+
+- **The Motorsport menu always opens at full size**, with more room for the grid and a clearer
+  highlight on the tab and section you're in.
+- **Open Grid comes first in BeamJoy's side panel**, and the grid opens by itself when you enter a
+  race lobby. If you start a race from a preset, you join it automatically once its rules are saved.
+  You still press Ready yourself.
+- **Upgrades say which engine they're for**, like "2.4L I6 Engine · Sport".
+- **Sport and Race limits now also count for the upgrades your server builds**, and a flywheel counts
+  as an engine part.
+- **Challenges load faster** and scroll properly, and the menu says "saved" only once the server
+  has confirmed it.
+- **Server owners:** rebuilding the upgrade parts no longer removes parts a car mod came with.
+  If you used the zip download first and `bj plugin install bjrme` later, the console now shows the
+  version you really have and an old parts builder can't rebuild your cars.
+  Your server rebuilds its upgrade parts once after updating. Server data is kept.
+
+Details: [2.50.0](#2500-beta--2026-12-30)
+
 ### v2.42 beta: `bj plugin install bjrme` now builds upgrade parts too (2026-12-29)
 
 - **Installing from the server console gives you everything.** `bj plugin install bjrme` now
@@ -127,6 +146,43 @@ The previous public release: rubbered racing line, marbles, track temperature, t
 workshop and Forza-style classes.
 
 ## Version by version
+
+## 2.50.0 (beta) — 2026-12-30
+
+### New
+
+- **Open Grid in BeamJoy's side panel.** It's the first button, followed by the race shortcuts. The
+  grid also opens when you enter a race lobby and gives you the controls back at the countdown.
+- **Starting a race from a preset puts you in it.** You join as soon as the server has saved the
+  race's rules. Pressing Ready is still up to you.
+- **Upgrades carry the engine's real name**, such as "2.4L I6 Engine · Sport". When a car doesn't
+  say which engine it has, the upgrade keeps a general name.
+- **The workshop shows the tyre sizes and body stages that fit** BeamNG's own cars and car mods.
+- **New player guide pictures**: every menu, the vehicle selector and the workshop, in the
+  [gallery](https://github.com/Sillyw0rld/bjr-motorsport-expansion-public/tree/main/docs/artwork/menus).
+
+### Changed
+
+- **The Motorsport menu always opens at full size.** The choice for a smaller window is gone.
+- **The tab and section you're in stand out more**, and the selected section scrolls into view.
+- **Challenges load when you open them**, remember your filters and appear sooner on servers with
+  many tracks and times.
+- The workshop and the grid do less work while they're open, and building upgrade parts reads the
+  game's shared files only once.
+
+### Fixed
+
+- **Sport and Race limits apply to the engine and brake upgrades your server builds.** A race
+  limited to Sport parts now refuses a Race stage.
+- **A flywheel counts as an engine part** in the workshop and in race rules.
+- **The "Factory only" and "Any" parts rules can't be overwritten** by a second row of switches.
+  That row is gone.
+- **Rebuilding upgrade parts keeps the brake, body and tyre parts a car mod came with.**
+- **The menu says "saved" only after the server confirms it.** Presets and driver progress load again
+  after you reconnect.
+- The Challenges page scrolls down to the leaderboard again, copes with empty leaderboards and no
+  longer keeps a challenge selected that your filter hides.
+- The Fuel page no longer keeps refreshing while it waits for data.
 
 ## 2.42.0 (beta) — 2026-12-29
 

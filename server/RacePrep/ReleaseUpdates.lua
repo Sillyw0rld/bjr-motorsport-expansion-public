@@ -21,7 +21,8 @@ function U.new(o)
     -- action: generator flags; work: where the generator writes request-<id>.json
     local function launch(flags, work, starting)
         if self.pending then message('a request is already running; use bjrme update-status'); return end
-        local exe=generator()
+        local exe,_,old=generator()
+        if not exe and old then message('the update program in this folder is from BJR:ME '..old..', not the installed version, so it is not used; releases: https://github.com/Sillyw0rld/bjr-motorsport-expansion-public/releases'); return end
         if not exe then message('standalone executable missing; use the distribution launcher/native package'); return end
         self.serial=(self.serial or 0)+1
         local request=tostring(o.now())..'-'..self.serial

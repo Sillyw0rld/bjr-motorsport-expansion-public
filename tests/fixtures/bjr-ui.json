@@ -736,7 +736,10 @@
     "enabled": true,
     "lapsToFull": 40,
     "dryBonus": 3,
-    "wetPenalty": 5
+    "wetPenalty": 5,
+    "marbleSize": 5,
+    "marbleSizeFar": 12,
+    "opacity": 100
    },
    "wind": {
     "enabled": true,

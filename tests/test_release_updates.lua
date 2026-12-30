@@ -56,4 +56,6 @@ u.command('bjrme get kts');assert(#commands==0 and logs[#logs]:find('bjrme optio
 u.command('bjrme optional');assert(#commands==1 and commands[1]:find('%-%-optional%-check'))
 o.generator=function() end;u=U.new(o);commands={}
 u.command('bjrme update');assert(#commands==0 and logs[#logs]:find('executable missing'))
+o.generator=function() return nil,nil,'2.39.2.14' end;u=U.new(o);commands={}
+u.command('bjrme update');assert(#commands==0 and logs[#logs]:find('2.39.2.14',1,true) and logs[#logs]:find('not used'),'a left-over update program is never started')
 print('PASS: console-only release commands, disabled placeholder, periodic background checks, stale-result and overlap guards; optional mods reminders, ignore and get')

@@ -21,7 +21,13 @@ package.loaded['ge/extensions/raceprep/partsRules']={violation=function() end}
 FS={fileExists=function() return false end};AddEventHandler=function(key,fn) handlers[key]=fn end
 serialize=function() return '{}' end;guihooks={trigger=function() end};log=function() end
 local readyCount=0;beamjoy_raceRunner={ready=function() readyCount=readyCount+1 end}
-local m=dofile('client/lua/ge/extensions/raceprepBJR.lua');m.onUpdate(.1);handlers.RacePrepBJRHostStatus();assert(requests[1].event=='RacePrepGetChallenges' and requests[2].event=='RacePrepGetPresets' and requests[3].event=='RacePrepGetProgress','join requests initial server library and profile')
+local m=dofile('client/lua/ge/extensions/raceprepBJR.lua');m.onUpdate(.1);handlers.RacePrepBJRHostStatus();assert(requests[1].event=='RacePrepGetPresets' and requests[2].event=='RacePrepGetProgress' and requests[3].event=='RacePrepAutoRating','load library and profile, defer boards')
+m.dispatch{action='show',payload={value=true}}
+handlers.RacePrepOpen('setup')
+assert(#requests==3,'opening another tab must not request boards, presets or progress')
+m.dispatch{action='challenges',payload={class='S',page=2}}
+assert(#requests==4 and requests[4].event=='RacePrepGetChallenges' and requests[4].payload.class=='S')
+m.dispatch{action='show',payload={value=false}}
 package.loaded['ge/extensions/raceprep/bjr/host'].send=function() end
 assert(not m.readyProblem())
 -- The actual Ready path enforces the same class/PI limits edited in HTML.
@@ -190,6 +196,19 @@ do
  assert(lastPushed and not lastPushed.visible and lastPushed.grid==nil,'closed update pushes minimal snapshot')
  m.dispatch{action='show',payload={value=true}};m.onUpdate(.01)
  assert(lastPushed and lastPushed.visible and lastPushed.grid and lastPushed.car.summary and lastPushed.parts,'opening via actions.show pushes full snapshot on next update')
+ package.loaded['ge/extensions/raceprep/bjr/host'].race=function() end
+ local previousList,encode=U.list,jsonEncode
+ jsonEncode=dofile('tests/json_encode.lua')
+ U.list=function()return {{slot='test',current='stock',options={{name='race',rule={kind='engine',rank=3}}}}} end
+ m.dispatch{action='refresh'}
+ m.preparedRules={upgrades={engine='none'}}
+ local locked=m.snapshot().parts
+ assert(locked[1].options[1].ruleBlock and m.snapshot().parts==locked,'reuse unchanged locked shop')
+ m.preparedRules.upgrades.engine='race'
+ assert(not m.snapshot().parts[1].options[1].ruleBlock,'re-check changed race rules')
+ assert(locked[1].options[1].ruleBlock,'previous snapshot is immutable')
+ m.preparedRules=nil;U.list=previousList;jsonEncode=encode
+ m.dispatch{action='refresh'}
  -- F8: getLiveCarData caches liveSnapshots by vdata (no 5 s re-poll)
  local snapCmds=0
  getObjectByID=function(id) return {getID=function() return id end,queueLuaCommand=function(_,cmd) if cmd:find('raceprepRating%.snapshot') then snapCmds=snapCmds+1 end end} end
@@ -239,4 +258,63 @@ do
  package.loaded[root..'frontend']=frontend
  package.loaded[root..'career/host']=host
  package.loaded[root..'career/workshop']=broker
+end
+
+-- Creator joins exactly the confirmed lobby through BJR. Ready stays manual.
+do
+ local H=package.loaded['ge/extensions/raceprep/bjr/host']
+ local joins,session,request={},nil,nil
+ H.ready=function()return true end
+ H.session=function()return session end
+ H.participant=function()return session and session.mine end
+ H.send=function(k,p)if k=='RacePrepPresetAction' then request=p.request end end
+ beamjoy_raceRunner.joinRace=function(id)joins[#joins+1]=id end
+ local oldReady=readyCount
+ jsonDecode=function(v)return v end
+ assert(m.dispatch{action='eventPresets',payload={action='open',raceID='3'}})
+ assert(request and handlers.RacePrepJoinGrid)
+ handlers.RacePrepJoinGrid({session='old',request=request-1});assert(#joins==0)
+ handlers.RacePrepJoinGrid({session='g1',request=request})
+ handlers.RacePrepJoinGrid({session='g1',request=request})
+ assert(#joins==1 and joins[1]=='g1' and readyCount==oldReady)
+end
+
+-- Native race transitions are authoritative. Do not steal focus on refresh.
+do
+ local H=package.loaded['ge/extensions/raceprep/bjr/host']
+ local s={id='r1',state='GRID'}
+ H.session=function()return s end
+ H.participant=function()return s.mine end
+ H.onGrid=function()return s.state=='GRID' end
+ handlers.RacePrepBJRHostStatus()
+ m.dispatch{action='show',payload={value=false}}
+ local old=m.openRequest
+ m.onUpdate(.01);assert(not m.visible and m.openRequest==old,'ignore spectators')
+ s.mine={ready=false}
+ m.onUpdate(.01);assert(m.visible and m.tab=='grid' and m.openRequest==old+1,'open joined Grid')
+ m.dispatch{action='tab',payload={name='setup'}};m.onUpdate(.01);assert(m.tab=='setup')
+ m.dispatch{action='show',payload={value=false}};m.onUpdate(.01);assert(not m.visible)
+ assert(not m.dispatch{action='lobby',payload={id='wrong'}} and not m.visible)
+ assert(m.dispatch{action='lobby',payload={id='r1'}} and m.visible and m.tab=='grid')
+ s.state='COUNTDOWN';m.onUpdate(.01);assert(not m.visible,'return control at countdown')
+ assert(not m.dispatch{action='lobby',payload={id='r1'}} and not m.visible)
+end
+
+-- A reconnect retains the event handlers but loses the last server's data.
+do
+ local H=package.loaded['ge/extensions/raceprep/bjr/host']
+ local asked={}
+ H.send=function(k)asked[k]=(asked[k] or 0)+1 end
+ H.session=function()end
+ H.ready=function()return false end
+ m.onUpdate(.01)
+ H.ready=function()return true end
+ m.onUpdate(.01)
+ assert(asked.RacePrepGetPresets==1 and asked.RacePrepGetProgress==1,'reload presets and profile on reconnect')
+ m.presetLibrary={items={}}
+ m.onUpdate(6)
+ assert(asked.RacePrepGetProgress==1,'no polling')
+ handlers.RacePrepOpen('grid')
+ m.dispatch{action='show',payload={value=true}}
+ assert(asked.RacePrepGetPresets==1 and asked.RacePrepGetProgress==2,'retry only missing data once on open')
 end
