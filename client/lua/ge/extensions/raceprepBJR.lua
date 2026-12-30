@@ -357,6 +357,29 @@ local function vehicleBadges()
  end
  return out
 end
+-- Apply and Ready always check the live rules. Reuse the display copy
+-- while both the workshop source and the effective rules are unchanged.
+local lockedParts
+do
+ local lastSource,lastRules,lastRows
+ lockedParts=function(source,scope)
+  local key=jsonEncode and jsonEncode(scope)
+  if key and key==lastRules and source==lastSource then return lastRows end
+  local rows={}
+  for i,row in ipairs(source) do
+   local copy={};for k,val in pairs(row) do copy[k]=val end
+   copy.options={}
+   for j,o in ipairs(row.options or {}) do
+    local oc={};for k,val in pairs(o) do oc[k]=val end
+    if o.rule and o.name~=(row.current or '') then oc.ruleBlock=UR.block(scope,o.rule) end
+    copy.options[j]=oc
+   end
+   rows[i]=copy
+  end
+  lastSource,lastRules,lastRows=source,key,rows
+  return rows
+ end
+end
 M.snapshot=function()
  local d,v=data();local r=runtime()
  local level=getCurrentLevelIdentifier and getCurrentLevelIdentifier()
@@ -416,20 +439,8 @@ M.snapshot=function()
    local cacheKey=tostring(d.vdata)..':'..tostring(curves~=nil)..':'..tostring(U.catalog)
    if cachedData~=cacheKey then cachedData=cacheKey;cachedRows=U.list(v:getID()) end
    out.parts=cachedRows;out.variables=tuning(d);
-   if ruleScope() then
-    -- race-rule locks on a copy (cachedRows is shared until the car changes)
-    local rows={}
-    for i,row in ipairs(cachedRows) do
-     local copy={};for k,val in pairs(row) do copy[k]=val end
-     copy.options={}
-     for j,o in ipairs(row.options or {}) do
-      local oc={};for k,val in pairs(o) do oc[k]=val end
-      oc.ruleBlock=ruleBlock(o.rule,row.current or '',o.name);copy.options[j]=oc
-     end
-     rows[i]=copy
-    end
-    out.parts=rows
-   end
+   local scope=ruleScope()
+   if scope then out.parts=lockedParts(cachedRows,scope) end
    out.piPreviewEnabled=M.piPreviewEnabled==true;out.targetClass=rules().targetClass
    if out.targetClass and out.targetClass~=''and e then
     local _,cap=ClassBuild.band(out.targetClass,require('ge/extensions/raceprep/rating').classOf);out.classOver=math.max(0,e.pi-cap)
@@ -579,7 +590,15 @@ autoWorker=AutoRatingWorker.new{
  send=function(p) if H.ready() then H.send('RacePrepAutoRating',p)end end,
 }
 actions.rateNow=function() H.send('RacePrepAutoRating',{action='rate'})end
-actions.show=function(p) M.visible=p.value~=false;uiReady=true;nextPush=0;if M.visible then H.send('RacePrepGetChallenges',{});H.send('RacePrepGetPresets',{});H.send('RacePrepGetProgress',{}) end
+local libraryAsked=-1e9
+local function requestLibrary()
+ if not handlerRegistered or clock-libraryAsked<5 or not H.ready() then return end
+ libraryAsked=clock
+ if not M.presetLibrary then H.send('RacePrepGetPresets',{}) end
+ if not M.progress then H.send('RacePrepGetProgress',{}) end
+end
+actions.show=function(p) M.visible=p.value~=false;uiReady=true;nextPush=0
+ if M.visible and not careerMode() then requestLibrary() end
  -- Motorsport: Ascension: closing the window ends the career shopping session
  if careerMode() and not M.visible and Career and Career.active() then Career.close() end end
 actions.refresh=function() uiReady=true;cachedData=nil;drivingIdleSent=nil;diffVdata={};nextPush=0 end
@@ -593,6 +612,32 @@ actions.chooseCar=function()
  if ui_vehicleSelector_general and ui_vehicleSelector_general.openFromPause then ui_vehicleSelector_general.openFromPause('pause.vehicleSelector')
  elseif ui_router and ui_router.navigate then ui_router.navigate('menu.vehicles')
  else guihooks.trigger('ChangeState',{state='menu.vehicles'}) end
+end
+-- BeamJoy owns the lobby and its permissions. Follow our own entry once,
+-- then leave the driver's tab and close choices alone until the next grid.
+local joinedGrid
+actions.lobby=function(p)
+ if careerMode() then return false end
+ local session=H.session()
+ if not session or session.state~='GRID' or not session.id or session.id~=p.id
+    or not H.participant or not H.participant() then return false end
+ joinedGrid=session.id
+ if M.visible and M.tab=='grid' then return true end
+ M.visible=true;M.tab='grid';M.openFull=true;M.openRequest=(M.openRequest or 0)+1
+ nextPush=0
+ return true
+end
+local function followGrid()
+ local session=H.session()
+ if session and session.state=='GRID' and session.id then
+  if joinedGrid~=session.id then actions.lobby({id=session.id}) end
+ elseif joinedGrid then
+  joinedGrid=nil
+  if M.visible and M.tab=='grid' then
+   M.visible=false;nextPush=0
+   guihooks.trigger('RacePrepBJRGridClosed',{})
+  end
+ end
 end
 actions.ready=function(p) if beamjoy_raceRunner then beamjoy_raceRunner.ready(p.value~=false) end end
 actions.leave=function() if beamjoy_raceRunner then beamjoy_raceRunner.leave() end end
@@ -967,9 +1012,35 @@ actions.weekendNext=function() if can('weekend') then require('ge/extensions/rac
 actions.weekendEnd=function() if can('weekend') then require('ge/extensions/raceprep/session').weekendEnd() end end
 -- Motorsport settings: {permissions, weekend}; the server checks the permission
 actions.rivalNotice=function(p) H.send('RacePrepRivalNotices',p) end
-actions.eventPresets=function(p) H.send('RacePrepPresetAction',p) end
+local gridRequest,gridDeadline=0,nil
+actions.eventPresets=function(p)
+ if p.action=='open' and not careerMode() then
+  if H.session() then return reject('Leave your current race first.') end
+  gridRequest=gridRequest+1
+  p.request=gridRequest
+  gridDeadline=clock+15
+ end
+ H.send('RacePrepPresetAction',p)
+end
+local function joinGrid(wire)
+ if not gridDeadline or clock>gridDeadline or careerMode() or not H.ready() then return end
+ local ok,data=pcall(jsonDecode,wire)
+ if not ok or type(data)~='table' or data.request~=gridRequest then return end
+ local id=data.session
+ if (type(id)~='string' and type(id)~='number') or id=='' then return end
+ gridDeadline=nil
+ if H.session() then return end
+ if not beamjoy_raceRunner or not beamjoy_raceRunner.joinRace then return reject('Open the race in BeamJoy to join.') end
+ beamjoy_raceRunner.joinRace(id)
+end
 actions.progression=function(p) H.send('RacePrepProgressAction',p) end
-actions.progressCache=function() if M.challenges then guihooks.trigger('RacePrepBJRChallenges',M.challenges) end; H.send('RacePrepGetPresets',{});if M.presetLibrary then guihooks.trigger('RacePrepBJRPresets',M.presetLibrary) end;H.send('RacePrepGetProgress',{});if M.progress then guihooks.trigger('RacePrepBJRProgress',M.progress) end;if M.progressHistory then guihooks.trigger('RacePrepBJRLeague',M.progressHistory) end end
+-- A remounted menu replays the latest pushes. The connection handler
+-- requests the server library and profile once per connection.
+actions.progressCache=function()
+ if M.presetLibrary then guihooks.trigger('RacePrepBJRPresets',M.presetLibrary) end
+ if M.progress then guihooks.trigger('RacePrepBJRProgress',M.progress) end
+ if M.progressHistory then guihooks.trigger('RacePrepBJRLeague',M.progressHistory) end
+end
 actions.motorsport=function(p)
  if not can('rules') and not (p.scope=='crews' and can('manageCrews')) then return reject('Your BeamJoy group cannot change Motorsport settings.') end
  if type(p.permissions)~='table' or type(p.weekend)~='table' then return reject('Invalid settings.') end
@@ -1023,8 +1094,8 @@ M.onUpdate=function(dt)
   if wasReady and not careerMode() then M.onServerLeave() end
   wasReady=false;return
  end
- wasReady=true
  if not handlerRegistered and (AddEventHandler or require('ge/extensions/raceprep/frontend').isCareer()) then
+  require('ge/extensions/raceprep/net').on('RacePrepJoinGrid',joinGrid,'raceprepBJR')
   require('ge/extensions/raceprep/net').on('RacePrepRivalNotice',function(wire) local ok,p=pcall(jsonDecode,wire);if ok and type(p)=='table' then guihooks.trigger('RacePrepBJRRivalNotice',p) end end,'raceprepBJR')
   require('ge/extensions/raceprep/net').on('RacePrepRivalGhost',function(wire) local ok,p=pcall(jsonDecode,wire);if ok and type(p)=='table' then actions.rivalsStart(p) end end,'raceprepBJR')
   require('ge/extensions/raceprep/net').on('RacePrepAutoRatingJob',function(wire) local ok,p=pcall(jsonDecode,wire);if ok and type(p)=='table'then autoWorker.receive(p)end end,'raceprepBJR')
@@ -1069,16 +1140,20 @@ M.onUpdate=function(dt)
   require('ge/extensions/raceprep/net').on('RacePrepRail',function() M.railPage=true end,'raceprepBJR')
   require('ge/extensions/raceprep/net').on('RacePrepOpen',function(section)
    if type(section)~='string' or not section:match('^%a+$') then return end
+   if not careerMode() then requestLibrary() end
    -- 'full': BJR's full window opened our tab, so open full screen on the current tab
    M.openFull=section=='full'
    if not M.openFull then M.tab=section:sub(1,30) end
-   M.visible=true;M.openRequest=(M.openRequest or 0)+1;nextPush=0;H.send('RacePrepGetChallenges',{});H.send('RacePrepGetPresets',{});H.send('RacePrepGetProgress',{})
+   M.visible=true;M.openRequest=(M.openRequest or 0)+1;nextPush=0
   end,'raceprepBJR')
   if require('ge/extensions/raceprep/frontend').isCareer() or TriggerServerEvent then pcall(require('ge/extensions/raceprep/net').send,'RacePrepRailAsk','') end
   handlerRegistered=true
-  H.send('RacePrepGetChallenges',{});H.send('RacePrepGetPresets',{});H.send('RacePrepGetProgress',{})
+  wasReady=false
  end
+ if not wasReady then requestLibrary() end
+ wasReady=true
  hookReady()
+ if not careerMode() then followGrid() end
  local nowMs=GetCurrentTimeMillis and GetCurrentTimeMillis() or clock*1000
  if not careerMode() then autoWorker.update(dt or 0) end
  RivalsSession.update(nowMs)
@@ -1149,6 +1224,8 @@ M.onExtensionLoaded=function()
  if not raceprepRatings then extensions.load('raceprepRatings') end
 end
 M.onServerLeave=function()
+ wasReady=false;libraryAsked=-1e9
+ gridDeadline=nil;joinedGrid=nil
  RivalsSession.stop();Strategy.reset();sharedTunesView={items={}}
  historyAsked=-1e9
  historyCache=nil

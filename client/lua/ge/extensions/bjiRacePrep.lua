@@ -246,6 +246,9 @@ local function registerHandlers()
     end, HANDLER_SOURCE)
     require('ge/extensions/raceprep/net').on("RacePrepRulesStatus", function(data)
         M.rulesStatus = tostring(data or "")
+        if guihooks and guihooks.trigger and not require('ge/extensions/raceprep/frontend').isCareer() then
+            guihooks.trigger('RacePrepBJRSaveStatus', M.rulesStatus)
+        end
     end, HANDLER_SOURCE)
     require('ge/extensions/raceprep/net').on("RacePrepControl", function(data) require("ge/extensions/raceprep/director").onState(data) end, HANDLER_SOURCE)
     require('ge/extensions/raceprep/net').on('RacePrepMarbleReset',function(level) require('ge/extensions/raceprep/rubberMarbles').onReset(level) end,HANDLER_SOURCE)

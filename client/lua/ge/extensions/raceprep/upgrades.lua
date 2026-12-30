@@ -22,6 +22,25 @@ local PackageShop=require('ge/extensions/raceprep/nativePackageShop')
 local Vanilla=require('ge/extensions/raceprep/vanillaConversions')
 local Conversions=require('ge/extensions/raceprep/engineConversions')
 local DrivetrainConversions=require('ge/extensions/raceprep/drivetrainConversions')
+-- Generated source IDs are for fitment. Use the same readable stage name in
+-- the workshop, fitted row and rule messages, including existing catalogues.
+local stageNames={sport='Sport',race='Race',street='Street'}
+local partNames={body='body',brake='brakes',engine='engine',aero='aero'}
+local function stageTitle(p,available)
+    local level=stageNames[p.stage]
+    if not level or not partNames[p.kind] then return p.name end
+    if p.kind=='engine' then
+        -- Earlier server catalogues only have stockPart. Resolve the original
+        -- engine even when a stage has replaced it in the fitted parts tree.
+        local part=available and available[p.stockPart]
+        local label=type(part)=='table' and (part.description or part.name)
+        if type(label)~='string' or label==p.stockPart or not label:find('%S') then label=p.stockTitle end
+        if type(label)=='string' and label~=p.stockPart and label:find('%S') then
+            return label..' · '..level
+        end
+    end
+    return level..' '..partNames[p.kind]
+end
 local function indexCatalog(c)
     c=c or {parts={},stocks={}}
     c.parts=c.parts or {}
@@ -29,6 +48,7 @@ local function indexCatalog(c)
     local byModel={}
     for name,p in pairs(c.parts) do
         if type(p)=='table' and p.model then
+            if p.generic then p.name=stageTitle(p) end
             local m=byModel[p.model]
             if not m then m={};byModel[p.model]=m end
             m[name]=p
@@ -369,6 +389,8 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
     end
     local inertia = engineInertia(d)
     local function title(name)
+        local stage=catalog.parts[name]
+        if stage and stage.generic and stage.name then return stageTitle(stage,available) end
         local info = available[name]
         return type(info) == "table" and (info.description or info.name) or name
     end
@@ -502,6 +524,10 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
                         local o = { name = n, title = effect or title(n), tooltip=tip, power=power,
                             genericKind=candidateInfo and candidateInfo.generic and candidateInfo.kind or nil,
                             rule = U.ruleItem(model, engineInfo, n, group) } -- race-rule caps (raceprep/upgradeRules)
+                        if o.genericKind=='engine' then
+                            o.title=title(n)
+                            if o.rule then o.rule.title=o.title end
+                        end
                         -- BeamNG cars: a factory engine part other than the spawned config's
                         if not o.rule and group == 'engine' and not camso and PartsRules.factoryPart then
                             local stock = PartsRules.factoryPart(vehID, slot.id)
@@ -576,6 +602,7 @@ U.list = function(vehID, getCompatible, partInfo, getPartData)
                         if o.name==slot.default or o.name==stockName then return 0 end
                         local cp=catalog.parts[o.name]
                         if cp then
+                            if cp.generic and cp.kind=='engine' then return cp.stage=='sport' and 1 or 2 end
                             if cp.kind=='tyre' then return tyreRank[cp.compound] or 1.5 end
                             if cp.kind=='brake' then return cp.level=='race' and 2 or cp.level=='sport' and 1 or 1.5 end
                             if cp.kind=='aero' then return ({street=1,sport=2,race=3})[cp.kit] or 1.5 end
@@ -1128,7 +1155,10 @@ U.ruleItem = function(model, engine, name, group)
     local info = catalog.parts[name]
     if info then
         if info.kind == "tyre" then return { kind = "tyre", compound = info.compound, offset = info.offsetMM or 0, title = info.name } end
-        if info.kind == "brake" then return { kind = "brake", level = info.level, title = info.name } end
+        if info.generic and info.kind == "engine" then
+            return { kind = "engine", rank = info.stage == "sport" and 2 or 3, title = info.name }
+        end
+        if info.kind == "brake" then return { kind = "brake", level = info.level or info.stage, title = info.name } end
         if info.kind == "aero" then return { kind = "aero", title = info.name } end
         if info.kind == "body" then return { kind = "body", stage = info.stage, title = info.name } end
     end

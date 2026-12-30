@@ -152,9 +152,19 @@ def main(argv=None):
             optional_start(args.beammp)
         from incremental_generation import update
         started = time.time()
+        outdated = None
+        if getattr(sys, 'frozen', False):
+            from release_updates import outdated_generator
+            outdated = outdated_generator(args.beammp, sys.executable)
+        if outdated and not args.server:
+            raise RuntimeError(outdated + '; its parts would replace newer ones, so nothing was built')
         # started by the plugin in the background: it waits up to 10 minutes for the result
-        result = update_when_free(lambda: update(args.beammp, args.verbose, donors, args.check, server_session=owns_session),
-                                  540 if args.result else 0)
+        if outdated:
+            print(f'[BJR:ME] Parts not checked: {outdated}. Start the BeamMP server directly instead of with this launcher.', file=sys.stderr, flush=True)
+            result = {'status': 'skipped', 'newCars': [], 'removedCars': []}
+        else:
+            result = update_when_free(lambda: update(args.beammp, args.verbose, donors, args.check, server_session=owns_session),
+                                      540 if args.result else 0)
         print(json.dumps(result), flush=True)
         write_result(args.result, result, started)
         if args.server:

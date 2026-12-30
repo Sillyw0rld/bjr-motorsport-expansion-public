@@ -7,10 +7,16 @@ local Rating=dofile(path..'/RatingStore.lua')
 local function copy(v) if type(v)~='table' then return v end;local t={};for k,x in pairs(v) do t[k]=copy(x) end;return t end
 local function text(v,n) return type(v)=='string' and #v>0 and #v<=n and not v:find('%c') end
 local function includes(t,v) for _,x in ipairs(t) do if x==v then return true end end;return false end
+-- Derive each band once from the shared classification policy.
+local bands={}
+for pi=100,999 do
+ local class=Rating.classOf(pi)
+ if not bands[class] then bands[class]={first=pi} end
+ bands[class].last=pi
+end
 function P.band(class)
- local first,last
- for pi=100,999 do if Rating.classOf(pi)==class then first=first or pi;last=pi end end
- return first,last
+ local b=bands[class]
+ if b then return b.first,b.last end
 end
 function P.builtins()
  local stock={engine='none',induction='factory',engineConversion=false,drivetrainConversion='off',compound='road',width=0,weight='none',brakes='factory',radiators=false}
@@ -87,7 +93,7 @@ function P.new(api)
   nextDisk.builtinVersion=231
   if #nextDisk.items>256 or not api.write(nextDisk)then broken=true else disk=nextDisk end
  end
- local self={}
+ local self={band=P.band}
  function self.session(id) return not broken and copy((disk.sessions or {})[tostring(id)]) or nil end
  function self.sessions()
   local out={};if not broken then for id,r in pairs(disk.sessions or {}) do if not r.closed then out[id]=copy(r) end end end;return out

@@ -38,7 +38,7 @@ def discover(resources, archives=None):
     return cars
 
 
-def sources(path, model, common_resources=None, emit=print):
+def sources(path, model, common_resources=None, emit=print, shared=None):
     parts = {}
     archives = [Path(path)]
     common = Path(common_resources or Path(path).parent) / 'common.zip'
@@ -54,7 +54,16 @@ def sources(path, model, common_resources=None, emit=print):
                 if not member.endswith('.jbeam') or not (member.startswith('vehicles/'+model+'/') or member.startswith('vehicles/common/')):
                     continue
                 try:
-                    data = loads(z.read(member))
+                    # Keep the parsed common definitions for this generation
+                    # only. Resolve collisions and compatible slots per model.
+                    key = (archive, member)
+                    reuse = shared is not None and archive == common and member.startswith('vehicles/common/')
+                    if reuse and key in shared:
+                        data = shared[key]
+                    else:
+                        data = loads(z.read(member))
+                        if reuse:
+                            shared[key] = data
                 except ValueError:
                     if emit:
                         emit('hidden: '+model+'/'+member+': source parse failed')
@@ -103,8 +112,9 @@ def run(resources, output, common_resources=None, emit=print, tyre_donors=None):
     path = output/'lua/ge/extensions/raceprep/upgrade-parts.json'
     catalog = json.loads(path.read_text())
     hidden, count = [], 0
+    shared = {}
     for model, car in sorted(discover(resources).items()):
-        installed = sources(car['archive'], model, common_resources, emit)
+        installed = sources(car['archive'], model, common_resources, emit, shared)
         result = generate(model, installed, emit)
         if tyre_donors is not None:
             import native_tyre_runtime

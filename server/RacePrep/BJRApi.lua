@@ -150,10 +150,15 @@ end
 -- on that section.
 M.PAGE='motorsport'          -- the rail panel (small): cars and shortcuts
 M.PAGE_FULL='motorsportfull' -- the full-window tab: opens BJR:ME's own window full screen
-M.ACTIONS={setup=true,upgrades=true,rules=true,results=true,challenges=true,track=true,full=true}
+M.ACTIONS={grid=true,sessions=true,settings=true,setup=true,upgrades=true,rules=true,results=true,challenges=true,track=true,full=true}
 --- the page for one player: their cars' class / PI, and where to go
 function M.pageBlocks(cars,staff)
- local b={{type='heading',text='Your cars',sub='Class and Performance Index'}}
+ local b={
+  {type='buttons',items={{id='grid',label='Open Grid',style='primary'},{id='rules',label='Race rules'}}},
+  {type='buttons',items={{id='sessions',label='Race weekend'},{id='results',label='Results'},{id='challenges',label='Challenges'}}},
+  {type='divider'},{type='heading',text='Your cars'},
+  {type='buttons',items={{id='setup',label='Car setup'},{id='upgrades',label='Upgrades'}}}
+ }
  if #cars==0 then
   b[#b+1]={type='text',text='Spawn a car to see its rating.',color='muted'}
  else
@@ -163,10 +168,11 @@ function M.pageBlocks(cars,staff)
     color=c.class and 'accent' or 'muted',bold=true,align='right'}}}
   end
  end
- b[#b+1]={type='divider'}
- b[#b+1]={type='buttons',items={{id='setup',label='Car setup',style='primary'},{id='upgrades',label='Upgrades'}}}
- b[#b+1]={type='buttons',items={{id='rules',label='Race rules'},{id='results',label='Results'},{id='challenges',label='Challenges'}}}
- if staff then b[#b+1]={type='buttons',items={{id='track',label='Track & weather'}}} end
+ if staff then
+  b[#b+1]={type='divider'}
+  b[#b+1]={type='heading',text='Race staff'}
+  b[#b+1]={type='buttons',items={{id='track',label='Track & weather'},{id='settings',label='Settings'}}}
+ end
  return b
 end
 

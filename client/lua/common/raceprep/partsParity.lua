@@ -84,9 +84,18 @@ function M.build(model,source,original,kind,stage,hash)
  local token=hash(model..'\0'..source):sub(1,16)
  local name='rp_generic_'..token..'_'..kind..'_'..stage
  local title=stage:sub(1,1):upper()..stage:sub(2)..' '..kind..' — '..source
- p.information=p.information or {};p.information.name=title
+ p.information=p.information or {}
+ local stockTitle
+ if kind=='engine' then
+  local raw=p.information.name
+  local label=type(raw)=='string' and raw:match('^%s*(.-)%s*$')
+  if label and label~='' and label~=source then stockTitle=label end
+  local level=stage:sub(1,1):upper()..stage:sub(2)
+  title=stockTitle and stockTitle..' - '..level or level..' engine'
+ end
+ p.information.name=title
  p.information.value=({body=1200,engine=900,aero=600,brake=350})[kind]*(stage=='race' and 2 or 1)
- return name,p,{native=true,generic=true,model=model,kind=kind,name=title,stockPart=source,slotType=slot,
+ return name,p,{native=true,generic=true,model=model,kind=kind,name=title,stockPart=source,stockTitle=stockTitle,slotType=slot,
   stage=stage,factor=factor,fields=fields,piPolicy='compiled-part-only',value=p.information.value,torqueLimit=torqueLimit,engineName=engineName}
 end
 function M.classify(p)

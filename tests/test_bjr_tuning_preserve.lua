@@ -21,7 +21,13 @@ package.loaded['ge/extensions/raceprep/partsRules']={violation=function() end}
 FS={fileExists=function() return false end};AddEventHandler=function(key,fn) handlers[key]=fn end
 serialize=function() return '{}' end;guihooks={trigger=function() end};log=function() end
 local readyCount=0;beamjoy_raceRunner={ready=function() readyCount=readyCount+1 end}
-local m=dofile('client/lua/ge/extensions/raceprepBJR.lua');m.onUpdate(.1);handlers.RacePrepBJRHostStatus();assert(requests[1].event=='RacePrepGetChallenges' and requests[2].event=='RacePrepGetPresets' and requests[3].event=='RacePrepGetProgress','join requests initial server library and profile')
+local m=dofile('client/lua/ge/extensions/raceprepBJR.lua');m.onUpdate(.1);handlers.RacePrepBJRHostStatus();assert(requests[1].event=='RacePrepGetPresets' and requests[2].event=='RacePrepGetProgress' and requests[3].event=='RacePrepAutoRating','load library and profile, defer boards')
+m.dispatch{action='show',payload={value=true}}
+handlers.RacePrepOpen('setup')
+assert(#requests==3,'opening another tab must not request boards, presets or progress')
+m.dispatch{action='challenges',payload={class='S',page=2}}
+assert(#requests==4 and requests[4].event=='RacePrepGetChallenges' and requests[4].payload.class=='S')
+m.dispatch{action='show',payload={value=false}}
 package.loaded['ge/extensions/raceprep/bjr/host'].send=function() end
 assert(not m.readyProblem())
 
