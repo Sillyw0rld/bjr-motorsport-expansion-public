@@ -137,13 +137,19 @@ Motorsport window.
 
 You don't need Python or Automation on the server.
 
+> **Good to know:** BJR:ME comes with its own parts builder, a small program that runs on your server
+> and makes the upgrade parts for your Automation cars and car mods. Many of BeamNG's own cars come
+> with ready-made parts, and the builder
+> [can make more for them too](docs/distribution/INSTALLATION.md#beamng-cars-and-mods). Players never
+> download the program, only the finished parts.
+
 ### Install from the server console
 
 This is the quickest way. It needs BeamJoy-Revived 2.3.0 or newer.
 
 1. Type `bj plugin install bjrme` in the server console.
-2. Restart the server. It builds the upgrade parts for your Automation cars in the background, which
-   takes a few minutes the first time.
+2. Restart the server. It builds the upgrade parts for your Automation cars and car mods in the
+   background, which takes a few minutes the first time.
 3. When the console asks, type `reloadmods`.
 
 > **Use this command for the first install only.** Running it again starts BJR:ME fresh, without your
