@@ -92,10 +92,15 @@ BeamJoy-Revived 2.3.0 and newer can install BJR:ME for you:
 
 1. Type `bj plugin install bjrme` in the server console.
 2. Wait until the console says it's installed, then restart the server.
-3. BJR:ME now builds the upgrade parts for your Automation cars in the
-   background. The first time takes a few minutes.
+3. BJR:ME now builds the upgrade parts for your Automation cars and car mods
+   in the background. The first time takes a few minutes.
 4. When it's done, the console asks you to type `reloadmods`. Players who join
    after that get the new parts.
+
+> **Good to know:** the parts are made by BJR:ME's own parts builder, a small
+> program that comes with the plugin and runs on your server. You'll find it in
+> `Resources/Server/RacePrep/generator/`. Players never download it, only the
+> finished parts.
 
 This installs the same as the **Play** download, swap engines included, except
 the launcher. You start the server the way you always did, and BJR:ME looks for
@@ -246,9 +251,10 @@ settings, or your rules, ratings and history.
 
 ## How it works
 
-The parts aren't in the download: the launcher builds them on your server, for
-the cars you have. Before each start it checks the bundled swap engines, finds
-your Automation cars and compares them with the last build. If nothing changed,
+Many of BeamNG's own cars come with ready-made parts in the download. The rest
+are made on your server by the parts builder, for the cars you have. Before each
+start it checks the bundled swap engines, finds your Automation cars and car
+mods, and compares them with the last build. If nothing changed,
 it doesn't rewrite anything. If a car changed, it rebuilds that car's parts.
 Changing a tyre compound's source car also rebuilds the cars that use that
 compound, and a tested engine pair is always rebuilt together. Missing or
